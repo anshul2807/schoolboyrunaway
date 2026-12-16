@@ -31,3 +31,9 @@ Run `node mobile-test.cjs` for touch emulation in Chromium. Set GAME_URL to the 
 Start or resume requests fullscreen by default. On phones the game requests landscape orientation and rotates the play area and touch input together when the browser remains in portrait. Browser controls may stay visible if native fullscreen is unavailable.
 
 Open Settings on the title screen or from Plans during gameplay. Adjust music and sound effects separately, change swipe sensitivity from 25% to 200%, or turn fullscreen off. Preferences are saved in the current browser when local storage is available. Reset restores defaults.
+
+## Parent routines and consequences
+
+Mom and Dad schedule their own activities 60–120 seconds apart. A sighting triggers immediate pursuit. Breaking line of sight starts a 30-second search, and being seen again restarts pursuit. A parent who finds your desk empty during a homework check calls the other parent.
+
+In Normal mode, each non-final catch assigns a random task. Follow the gold markers for three laps, collect six leaf piles with Use or a click, or complete twenty sit-ups with one action per repetition. Your items and clues carry over. Strict mode ends on the first catch. Practice allows free exploration.

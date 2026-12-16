@@ -1,7 +1,7 @@
 const fs=require('fs')
 ;(async()=>{let b=await require('playwright-core').chromium.launch({executablePath:process.env.CHROME_BIN,channel:process.env.CHROME_BIN?undefined:'chrome',args:['--enable-unsafe-swiftshader']})
 try{let page=await b.newPage({viewport:{width:1080,height:650}})
-page.setDefaultTimeout(20000)
+page.setDefaultTimeout(45000)
 page.on('pageerror',console.error)
 if(!process.env.QUICK){
 await page.goto('file://'+process.cwd()+'/index.html');await page.waitForTimeout(400);await page.screenshot({path:'title.jpg'});await page.click('#start');await page.keyboard.press('c');await page.waitForTimeout(600);console.log(await page.locator('#info').innerText())
@@ -11,6 +11,7 @@ await page.goto('about:blank')
 await page.setContent(fs.readFileSync('shell.html','utf8').split('<script')[0])
 let code=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
 window.snap=(x,z,angle,pitch=-.13)=>{mode='preview';$('hud').hidden=true;$('menu').hidden=true;cam.position.set(x,1.6,z);cam.rotation.set(pitch,-angle,0,'YXZ')}
+window.windowReady=()=>sash.position.x>=2.26
 window.placeForMouse=()=>{
  reset();mode='play';level=0;keys={};parents.forEach(a=>a.wait=1000)
  p=pt(14.25,1.8);yaw=0;pitch=0;tick(.01)
@@ -135,7 +136,7 @@ window.test=()=>{
  $('map').classList.add('large');press('Escape');check(!$('map').classList.contains('large')&&mode=='play','esc closes large map')
  // Verify Mom cooks/waters and Dad watches TV/uses toilet
  reset();hidden=true;let tasks=[new Set(),new Set()]
- for(let i=0;i<1400;i++){slide(.05);parents.forEach((a,j)=>{parent(a,.05);if(a.task)tasks[j].add(a.task)})}
+ for(let i=0;i<3400;i++){slide(.05);parents.forEach((a,j)=>{parent(a,.05);if(a.task)tasks[j].add(a.task)})}
  check(tasks[0].has('Cooking')&&tasks[0].has('Watering flowers'),'mom tasks '+[...tasks[0]])
  check(tasks[1].has('Watching TV')&&tasks[1].has('Bathroom')&&tasks[1].has('Washing hands'),'dad tasks '+[...tasks[1]])
  level=0
@@ -157,7 +158,7 @@ function finishMove(){
  click(0);finishMove();check(!hidden&&dist(p,at)<.01&&free(p),'exit hide')
  }
  reset();hidden=true;let visits=[new Set(),new Set()]
- for(let i=0;i<1700;i++){slide(.05);parents.forEach((a,j)=>{parent(a,.05);visits[j].add(room(a));check(!blocked(a,.18),'clip')})}
+ for(let i=0;i<3400;i++){slide(.05);parents.forEach((a,j)=>{parent(a,.05);visits[j].add(room(a));check(!blocked(a,.18),'clip')})}
  check(visits[0].size>=3&&visits[1].size>=3,'patrol '+visits.map(v=>[...v]))
  for(let z of [-2,17])for(let x of [-3,17])check(route(pt(-2,17),pt(x,z)).length>1,'yard')
  reset();parents.forEach(a=>a.wait=1000);sneak=true;p=pt(9,-3)
@@ -175,7 +176,7 @@ function finishMove(){
  startRoutine(dad);parent(dad,.05);check(dad.reason==='Homework','disturbed bathroom')
  reset();distract(dad,center(1),'Phone');time+=9;distract(dad,center(1),'Phone');check(dad.reason==='Homework','repeat text')
  reset();openPC();pcUnlocked=true;$('sleep').click();check(pcAsleep&&!pcUnlocked&&mode==='play','sleep')
- openPC();check(!pcAsleep,'wake');Object.assign(mom,p);tick(.03);check(studying&&mode==='play'&&$('pc').hidden,'caught while gaming')
+ openPC();check(!pcAsleep,'wake');Object.assign(mom,p);tick(.03);check(chore&&mode==='play'&&$('pc').hidden,'caught while gaming')
  reset();const pool=new Map()
  for(let i=0;i<64;i++){
   level=i%2+1
@@ -189,11 +190,11 @@ function finishMove(){
   reset();hidden=true;hidingSpot=pool.get(name).hide
   mom.search=[pool.get(name)];nextStop(mom)
   for(let i=0;i<640&&hidden;i++){slide(.05);parent(mom,.05)}
-  check(studying,'missed '+name+' '+mom.x+' '+mom.z)
+  check(chore,'missed '+name+' '+mom.x+' '+mom.z)
  }
  reset();onRoof=true;p=pt(15,2);dad.search=[pool.get('Terrace')];nextStop(dad)
  for(let i=0;i<800&&onRoof;i++){slide(.05);parent(dad,.05)}
- check(studying&&!onRoof,'terrace capture '+dad.x+' '+dad.z+' '+dad.reason)
+ check(chore&&!onRoof,'terrace capture '+dad.x+' '+dad.z+' '+dad.reason)
  reset();hidden=true;mom.search=[pool.get('Terrace'),pool.get('Bathroom')];nextStop(mom)
  let reachedRoof=false,reachedBathroom=false
  for(let i=0;i<1300&&mom.search;i++){
@@ -203,14 +204,67 @@ function finishMove(){
  }
  check(reachedRoof&&reachedBathroom&&!mom.search,'terrace descent '+JSON.stringify([mom.x,mom.z,mom.reason,mom.task,reachedRoof,reachedBathroom,mom.roof,mom.searchTime]))
  // Verify search timeout causes parent to forget and return to default job
- reset();hidden=true;beginSearch(mom);check(mom.forgetTimer>0,'forget timer set')
+ reset();hidden=true;beginSearch(mom);mom.search=[pool.get('Bathroom')];check(mom.forgetTimer===30,'forget timer set')
  for(let i=0;i<600&&mom.search;i++){slide(.05);parent(mom,.05)}
- check(!mom.search&&!mom.roof,'mom forgot search')
- for(let i=0;i<400&&mom.task!=='Cooking';i++){slide(.05);parent(mom,.05)}
+ check(mom.forgetTimer===0&&(!mom.search||mom.reason==='Returning home'),'mom forgot search')
+ for(let i=0;i<800&&mom.task!=='Cooking';i++){slide(.05);parent(mom,.05)}
  check(mom.task==='Cooking','mom returned to cooking')
  // Verify 2-second departure cue announcement
  reset();hidden=true;mom.routineCD=.1;mom.task='Cooking';mom.taskTimer=6
  parent(mom,.2);check(mom.announceCD>0&&mom.announceKind==='Watering flowers','2s departure cue')
+ // Schedules, chase, search, parent independence and catch consequences.
+ reset()
+ const delays=Array.from({length:100},homeDelay)
+ check(delays.every(n=>n>=60&&n<=120)&&new Set(delays).size>90,'random routine intervals')
+ for(const a of parents){
+  reset();studying=true
+  const other=parents.find(b=>b!==a)
+  const delay=a.routineCD
+  for(let i=0;i<Math.floor((delay-.1)/.05);i++)parent(a,.05)
+  check(a.announceCD>0&&!a.goal,'premature departure '+a.name)
+  for(let i=0;i<6;i++)parent(a,.05)
+  check(a.goal&&a.nextTask==='Homework'&&a.routineCD>59&&a.routineCD<=120,'scheduled departure '+a.name)
+  reset();Object.assign(a,pt(9,5));a.angle=0;p=pt(9,8)
+  parent(a,.01)
+  check(a.alert===1&&a.reason==='Chasing'&&!other.search&&!other.goal,'instant solo chase '+a.name)
+  p=pt(4,2);parent(a,.05)
+  check(a.search&&dist(a.goal,pt(9,8))<.01&&!other.search,'last known position')
+  a.search=[pool.get('Bathroom'),pool.get('Under bed'),pool.get('Wardrobe')]
+  hidden=true
+  for(let i=1;i<599;i++){slide(.05);parent(a,.05)}
+  check(a.search&&a.forgetTimer>0&&a.forgetTimer<.06,'still searching at 29.95s')
+  parent(a,.05)
+  check(!a.search&&a.returning&&!a.alert,'30s deadline')
+  reset();hidden=true;Object.assign(a,pt(2.32,2.3))
+  startRoutine(a,'Homework');parent(a,.01)
+  check(a.search&&other.search,'empty desk calls partner '+a.name)
+  reset();studying=true;Object.assign(a,pt(2.32,2.3))
+  startRoutine(a,'Homework');parent(a,.01)
+  check(!a.search&&!other.search&&a.returning,'studying prevents call')
+ }
+ reset();bag.add('Gate key');beginChore('Mom','laps')
+ for(let lap=0;lap<3;lap++)for(const q of circuitPoints){
+  let budget=200
+  while(dist(p,q)>.13&&chore&&--budget){
+   yaw=Math.atan2(q.x-p.x,p.z-q.z);keys.KeyW=true;tick(.05)
+   check(room(p)>6||studying,'indoor shortcut')
+  }
+  check(budget,'blocked lap '+JSON.stringify([q,p]))
+ }
+ check(!chore&&studying&&bag.has('Gate key'),'three laps completed')
+ beginChore('Dad','leaves');click(0);check(!chore.count,'distant pickup')
+ for(const pile of piles){p=pt(pile.x,pile.z);tick(.05);click(0)}
+ check(!chore&&studying&&!piles.some(x=>x.group.visible),'cleaned lawn')
+ beginChore('Mom','situps')
+ for(let i=0;i<20;i++){
+  click(0);click(0)
+  for(let j=0;j<22;j++)tick(.05)
+  if(i<19)check(chore.count===i+1,'sit-up count')
+ }
+ check(!chore&&studying,'20 sit-ups')
+ reset();attempts=1;Object.assign(dad,p);tick(.05)
+ check(mode==='end'&&!chore,'no final chore')
+ mode='play'
  keys={};reset();return [objects.length,doors.length,'passed']
 }`},bundle:true,write:false}).outputFiles[0].text
 await page.addScriptTag({content:code})
@@ -222,7 +276,7 @@ await page.keyboard.press('e')
 await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Open kitchen window'))
 await page.mouse.down();await page.mouse.up()
 await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Right-click'))
-await page.waitForTimeout(1100)
+await page.waitForFunction(()=>window.windowReady())
 await page.mouse.down({button:'right'});await page.mouse.up({button:'right'})
 await page.waitForFunction(()=>document.querySelector('#info').textContent.includes('Backyard'))
 console.log('Left and right click passed')

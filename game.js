@@ -131,12 +131,96 @@ const palette=[
  {name:'Gold',hex:0xf2b938,css:'#f2b938'},
  {name:'White',hex:0xf4efe6,css:'#f4efe6'}
 ]
-let p,yaw,pitch,time,hidden,sneak,near,alarm,bag,clues,msg,mode='title',keys={},audio,studying,inspection,attempts,level=1
+let p,yaw,pitch,time,hidden,sneak,near,alarm,bag,clues,msg,mode='title',keys={},audio,studying,attempts,level=1
 const levels=['Practice','Normal','Strict']
 const dino=runner($('dino'),beep)
 let nextText,washer,bathChanged,pcAsleep
 const bathroom=doors.find(d=>d.x===10.5&&d.z===8.5)
+// The route stays outside the house and clears the stairs, car and doghouse.
+const circuitPoints=[[-.72,18],[-.72,-1.13],[18.9,-1.13],[22.65,1],[22.65,19.8],[9,19.8]].map(([x,z])=>pt(x,z))
+const piles=[[7,18],[4,17.5],[1,18.4],[3,19.6],[12,19],[15.4,17.5]].map(([x,z])=>{
+ const group=new T.Group();s.add(group);group.position.set(x,.035,z);group.visible=false
+ for(let i=0;i<18;i++){
+  const t=i*2.4,radius=.12+.38*i/18
+  const leaf=ball([0xe6a63a,0xb34517,0xffca54][i%3],radius*Math.cos(t),.055+.11*(1-i/18),radius*Math.sin(t),.19,.045,.097,group)
+  leaf.rotation.y=t;leaf.rotation.x=Math.sin(i)*.48
+ }
+ return {x,z,group}
+})
+const beacon=new T.Group()
+s.add(beacon);beacon.visible=false
+const ring=new T.Mesh(new T.RingGeometry(.69,.79,48),lit(0xffd56a))
+ring.rotation.x=-pi/2;beacon.add(ring)
+const gem=new T.Mesh(new T.OctahedronGeometry(.19),lit(0xffc14d))
+gem.scale.y=1.65;beacon.add(gem)
+let chore=null
+function clearChore(){
+ chore=null;beacon.visible=false;$('tuse').hidden=false
+ for(const pile of piles)pile.group.visible=false
+ $('hud').classList.remove('grounded')
+}
+function beginChore(who,kind=['laps','leaves','situps'][Math.floor(Math.random()*3)]){
+ clearChore()
+ keys={};releaseTouch();sneak=studying=false;near=null
+ $('map').classList.remove('large');$('hud').classList.add('grounded')
+ chore={kind,who,count:0,phase:0,target:null}
+ p=kind==='situps'?pt(4.45,3.64):pt(9,18)
+ yaw=kind==='situps'?0:-pi/2;pitch=kind==='leaves'?-.48:-.12
+ for(const pile of piles)pile.group.visible=kind==='leaves'
+ for(const a of parents){a.g.position.set(a.x,0,a.z);a.g.rotation.y=pi;a.animate(0,'idle',false)}
+ say(who+' caught you • '+(kind==='laps'?'Run three laps':kind==='leaves'?'Clean the lawn':'Do 20 sit-ups'))
+}
+function finishChore(){
+ clearChore();keys={};releaseTouch()
+ p=pt(1.85,1.85);yaw=0;pitch=-.32;studying=true
+ voice('child','chime');say('Punishment complete • back to your desk • items kept')
+}
+function doChore(){
+ if(chore.kind==='situps'&&!chore.phase){chore.phase=.001;voice('child','effort')}
+ if(chore.kind==='leaves'&&chore.target&&dist(p,chore.target)<1.65){
+  arms.trigger();burst(1800,1,.3,.07);chore.target.group.visible=false;chore.target=null
+  if(++chore.count===piles.length)finishChore()
+ }
+}
+function updateChore(dt){
+ const c=chore
+ if(c.kind==='situps'){
+  if(c.phase){
+   c.phase=Math.min(1,c.phase+dt/1.05)
+   if(c.phase===1){c.phase=0;beep(390+c.count*12,.1);if(++c.count===20)return finishChore()}
+  }
+  const lift=Math.sin(pi*c.phase)**2
+  cam.position.set(p.x,.24+.58*lift,p.z+.47*(1-lift))
+  cam.rotation.set(1.2-1.42*lift,0,0,'YXZ')
+ }else{
+  if(c.kind==='laps'){
+   c.target=circuitPoints[c.count%circuitPoints.length]
+   if(dist(p,c.target)<1.1){
+    c.count++;beep(c.count%circuitPoints.length?510:820)
+    if(c.count===3*circuitPoints.length)return finishChore()
+    c.target=circuitPoints[c.count%circuitPoints.length]
+   }
+  }else c.target=piles.filter(o=>o.group.visible).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+  beacon.visible=true;beacon.position.set(c.target.x,.06,c.target.z)
+  gem.position.y=1.12+.12*Math.sin(time*4);gem.rotation.y=time*2
+ }
+}
+function choreHUD(){
+ const c=chore,lap=c.kind==='laps',sit=c.kind==='situps'
+ const action=mobile?'Tap Use':'Click'
+ let progress=sit?'Sit-ups '+c.count+'/20':lap?'Lap '+(1+Math.floor(c.count/circuitPoints.length))+'/3 · Flag '+(1+c.count%circuitPoints.length)+'/'+circuitPoints.length:'Lawn '+c.count+'/'+piles.length
+ $('danger').textContent=c.who+' · '+progress
+ $('hint').textContent=sit?(c.phase?'Sit-up in progress':action+' to do a sit-up'):lap?'Run to the gold marker':dist(c.target,p)<1.65?action+' to collect leaves':'Walk to the marked leaves'
+ if(c.target){
+  const angle=Math.atan2(c.target.x-p.x,p.z-c.target.z)-yaw
+  const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/pi)%8+8)%8]
+  $('hint').textContent+='  '+arrow+' '+Math.ceil(dist(p,c.target))+' m'
+ }
+ $('tuse').textContent=sit?'Sit up':'Collect'
+ $('tuse').hidden=lap
+}
 function reset(){
+ clearChore()
  nextText=washer=0;bathChanged=pcAsleep=false
  objects.find(o=>o.id==='pc').label='Use computer'
  motion=standing=null;windowOpen=onRoof=false;climb=null;power=true;sash.position.x=0
@@ -162,7 +246,7 @@ function reset(){
  deskDrawer.position.z=.74;deskCluePaper.visible=true;objects.find(o=>o.id=='drawer').label='Open desk drawer'
  nightDrawer.position.z=5.56;objects.find(o=>o.id=='note').label='Open nightstand drawer'
  p=pt(4.45,3.64);yaw=-.43;pitch=-.08;time=alarm=msg=0;mapEscAt=-1;hidden=studying=sneak=false;near=null;bag=new Set();clues=new Set()
- inspection=level===2?22:36;attempts=level==2?1:3
+ attempts=level==2?1:3
  for(let d of doors){d.t=0;d.auto=0;d.open=false;d.locked=false;d.chained=(d.z==0||d.z==15);d.obj.label=d.z==0?'Open back door':d.z==15?'Open front door':d==pantry?'Open pantry':'Open door'}
  for(let o of objects){o.m.visible=true;o.openFor=0;if(o.closet)if(!motion||motion.kind!='hide'||hidingSpot!==o)for(let g of o.closet)g.rotation.y=0}
  lights.forEach((l,i)=>l.intensity=i==6?14:10)
@@ -174,9 +258,9 @@ function home(a){
  Object.assign(a,spot,{
   bathLight:false,search:null,spot:null,roof:null,lastTrick:-100,searchTime:0,forgetTimer:0,
   announceCD:0,announceKind:'',pendingTask:'',nextTask:a.name=='Mom'?'Watering flowers':'Bathroom',
-  next:0,angle:pi,wait:2,goal:null,alert:0,notice:0,recalc:0,anchor:null,
+  next:0,angle:pi,wait:0,goal:null,alert:0,notice:0,recalc:0,anchor:null,
   lastNoise:-10,look:0,reach:0,phase:0,reason:'',saw:false,
-  task:'',taskTimer:0,asleep:0,lockedIn:0,routineCD:a.name=='Mom'?16:13,tvDrink:0
+  task:'',taskTimer:0,asleep:0,lockedIn:0,routineCD:homeDelay(),returning:false,tvDrink:0
  })
 }
 reset()
@@ -279,13 +363,14 @@ function panel(title,text,state='end'){
  mode=state;keys={};document.exitPointerLock?.();$('hud').hidden=true;$('menu').hidden=false;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true;$('title').innerHTML=title;$('story').innerHTML=text;$('start').textContent=state=='pause'?'Resume →':'Play again →';$('levels').hidden=state=='pause'
 }
 function plans(){
+ if(chore)return panel('Punishment','Finish your task to return to your desk. Follow the gold markers outside or perform one sit-up per tap.','pause')
  const step=(done,text)=>done?'<s>'+text+'</s>':text
  panel('Escape <i>plans</i>',
   '<b>01 · Front gate</b><br>'+step(bag.has('Screwdriver')||bag.has('Gate key'),'Kitchen fridge magnets → Living room toolbox → Screwdriver')+' → '+step(bag.has('Gate key'),'Bathroom pipe puzzle → Gate key')+' + '+step(gateLatchOff,'Parents’ note → Andrey’s PC → Disable gate latch')+'<br>'+
   '<b>02 · Side fence</b><br>'+step(safeOpen,'Kitchen calendar → Parents’ room safe → Car key')+' → '+step(bag.has('Pliers'),'Driveway car trunk → Pliers')+' → Side fence<br>'+
   '<b>03 · Pantry tunnel</b><br>'+step(bag.has('Warm meat')||dogFed,'Fridge meat → Microwave (power on) → Feed backyard dog → Crowbar')+' + '+step(bag.has('Pantry key'),'Parents’ room vase → Pantry key')+' → Pantry trapdoor → Light grid<br>'+
   '<b>04 · Roof escape</b><br>'+step(bag.has('Escape rope'),'Bathroom sleeping pills → Dad’s mug + TV → Dad sleeps → Living room rope box')+' → Roof front edge<br><br>'+
-  '<b>Parents & stealth</b><br>Send Dad a fake message from your PC or start the washer to distract Mom. Repeated tricks raise suspicion. Strict searches cover more places, including the roof. Lure a parent into the pantry and close the door behind them to lock them in! Ring the front doorbell to draw Mom outside.','pause')
+  '<b>Parents & stealth</b><br>Both parents chase on sight and search for 30 seconds after losing you. An empty desk during a homework check brings them both. Distract Dad by text or Mom with the washer. Lure a parent into the pantry and close the door behind them to lock them in! Ring the front doorbell to draw Mom outside.','pause')
 }
 function play(){
  releaseTouch()
@@ -394,7 +479,7 @@ function openBoard(id,done){
 }
 $('leaveboard').onclick=()=>play()
 function busy(a){
- return a.asleep>0||a.lockedIn>0||a.alert>0||a.search||a.roof||a.reason==='Last sighting'||a.reason==='Homework'
+ return a.asleep>0||a.lockedIn>0||a.alert>0||a.search||a.roof||a.returning||a.reason==='Homework'
 }
 function distract(a,q,reason){
  if(busy(a))return
@@ -422,28 +507,41 @@ function searchPlan(a){
  if(first)spots.unshift(...spots.splice(spots.indexOf(first),1))
  return spots.slice(0,level===2?6+Math.floor(Math.random()*3):2+Math.floor(Math.random()*2))
 }
+function goHome(a,afterSearch=true){
+ a.search=a.spot=null;a.forgetTimer=a.notice=a.alert=0;a.saw=false
+ a.pendingTask=a.announceKind='';a.announceCD=0
+ if(afterSearch)a.routineCD=homeDelay()
+ a.returning=true
+ seek(a,a.name==='Mom'?pt(12.2,1.5):pt(3.6,13.25),a.name==='Mom'?'Cooking':'TV')
+}
 function nextStop(a){
+ // The deadline is shared by all stops in this parent's search.
+ if(!a.search.length&&a.forgetTimer>0)a.search=searchPlan(a)
+ if(!a.search.length)return goHome(a)
  const spot=a.search.shift()
  a.spot=spot;a.alert=0;a.saw=false
- if(!spot){
-  const had=a.forgetTimer>0
-  a.search=null;a.forgetTimer=0;a.goal=null;a.reason='';a.wait=1
-  if(had)say(a.name+' gave up searching and went back to '+(a.name==='Mom'?'the kitchen':'the TV'))
-  return
- }
  seek(a,spot.point,'Search · '+spot.label)
  a.searchTime=18
 }
-function beginSearch(a){
- a.search=searchPlan(a);a.forgetTimer=level===2?32:20;nextStop(a)
+function beginSearch(a,last=null){
+ a.returning=false;a.announceCD=0;a.pendingTask=a.announceKind=''
+ a.search=searchPlan(a);a.forgetTimer=30
+ if(last)a.search.unshift({label:'Last sighting',point:pt(last.x,last.z)})
+ nextStop(a)
 }
 function terrace(a,dt){
  const t=a.roof
  const top=pt(16.45,.77)
- // Count roof travel toward the search deadline, then return via the ladder.
- if(!a.alert&&a.forgetTimer>0&&(a.forgetTimer-=dt)<=0){
-  a.search=[];t.remaining=0
-  if(t.phase==='up')t.phase='down'
+ const visible=t.phase==='scan'&&level&&onRoof&&!motion&&dist(a,p)<9
+ if(visible){
+  if(!a.alert)voice(a.name.toLowerCase(),'chase')
+  t.last=pt(p.x,p.z);a.alert=1;a.notice=1;a.forgetTimer=30
+ }else{
+  a.alert=a.notice=0
+  if(a.forgetTimer>0&&(a.forgetTimer-=dt)<=1e-8){
+   a.search=[];a.forgetTimer=0;t.remaining=0;t.last=null;a.reason='Returning home'
+   if(t.phase==='up')t.phase='down'
+  }
  }
  let height=3.54
  if(t.phase==='up'||t.phase==='down'){
@@ -453,8 +551,7 @@ function terrace(a,dt){
   if(u>=1){t.phase='scan';t.progress=1}
   if(!u){a.roof=null;nextStop(a)}
  }else{
-  if(onRoof&&!motion&&dist(a,p)<9){t.last=pt(p.x,p.z);t.remaining=4;a.alert=2;a.notice=1}
-  else{a.alert=0;a.notice=0}
+  if(visible)t.remaining=4
   if(a.alert&&dist(a,p)<.82)return true
   t.remaining-=dt
   const target=t.remaining<=0?top:t.last||pt(9,8)
@@ -476,7 +573,8 @@ function seek(a,q,reason){
  a.goal=pt(q.x,q.z);a.wait=a.recalc=a.look=0;a.reason=reason
 }
 function noise(q,radius,small=false){
- for(let a of parents){
+ // Only the closest available listener investigates an ordinary sound.
+ for(let a of [...parents].sort((x,y)=>dist(x,q)-dist(y,q))){
  if(a.lockedIn>0||a.roof)continue
  if(a.asleep>0){
   if(!small&&dist(a,q)<4){
@@ -489,11 +587,12 @@ function noise(q,radius,small=false){
  if(small){
   if(d>8||room(q)!=room(a)||time-a.lastNoise<.6)continue
   let repeat=time-a.lastNoise<5;a.lastNoise=time
-  if(!repeat&&level!=2){a.angle=Math.atan2(q.x-a.x,q.z-a.z);a.look=1.3;continue}
+  if(!repeat&&level!=2){a.angle=Math.atan2(q.x-a.x,q.z-a.z);a.look=1.3;return}
  }
  if(small)seek(a,q,'Footsteps')
  else if(q===p&&keys.ShiftLeft)seek(a,q,'Noise')
  else distract(a,q,'Noise')
+ return
  }}
 function press(k){
  if(mode!='play')return
@@ -504,7 +603,7 @@ function press(k){
  }
  if(k=='KeyQ'){$('map').classList.remove('large');return plans()}
  if(k=='KeyM')return $('map').classList.toggle('large')
- if(climb||motion||hidden||studying||onRoof)return
+ if(chore||climb||motion||hidden||studying||onRoof)return
  if(k=='KeyC')sneak=!sneak
  if(k=='Space'){voice('child','whistle');noise(p,10);say('Whistled • move away quietly')}
 }
@@ -540,6 +639,7 @@ function animateMotion(dt){
 function interact(button){
  if(mode!='play'||motion||climb)return
  if($('map').classList.contains('large')){$('map').classList.remove('large');return}
+ if(chore){if(button===0)doChore();return}
  if(button===2&&near?.id=='window'&&!hidden&&!studying){
  if(!windowOpen)return say('Left-click to open the window first')
  if(sash.position.x<2.26)return say('Wait for the window to slide open')
@@ -693,30 +793,32 @@ function sense(a,dt){
  else if(!a.anchor)a.anchor=pt(p.x,p.z)
  let darkSafe=a.anchor&&dist(a.anchor,p)<=.01&&!a.saw
  let sees=level>0&&sight&&!darkSafe
- let multiplier=a.name=='Dad'?3.5:room(p)==3&&room(a)==7?5:3
- let rate=multiplier*(level==2?1.22:.76)*(sneak?.68:1)/Math.max(.4,d)
- let before=a.notice
- a.notice=T.MathUtils.clamp(a.notice+dt*(sees?rate:-.3),0,1)
- if(before<=.2&&a.notice>.2)voice(a.name.toLowerCase(),'notice')
- a.alert=Math.max(0,a.alert-dt)
- if(sees&&(a.notice>=1||a.alert>0||d<1.04)){
+ if(sees){
   if(!a.alert){voice(a.name.toLowerCase(),'chase');voice('child','gasp');a.recalc=0}
-  a.task='';a.taskTimer=0;a.spot=a.search=null;a.goal=pt(p.x,p.z);a.alert=2.4;a.saw=true;a.wait=a.look=0;a.reason='Last sighting'
+  a.returning=false;a.pendingTask=a.announceKind='';a.announceCD=0
+  a.task='';a.taskTimer=0;a.spot=a.search=null;a.forgetTimer=0
+  a.goal=pt(p.x,p.z);a.notice=a.alert=1;a.saw=true;a.wait=a.look=0;a.reason='Chasing'
+ }else if(a.alert){
+  a.notice=0
+  beginSearch(a,a.goal)
+ }else{
+  a.notice=Math.max(0,a.notice-dt*.3)
+  if(!a.notice)a.saw=false
  }
- if(!a.alert&&a.notice==0&&a.reason!='Checking entry'&&a.reason!='Missing player')a.saw=false
  return sees&&d<.82
 }
-const homeDelay=a=>level===2?(a.name==='Mom'?26:32):(a.name==='Mom'?38:48)
+function homeDelay(){return 60+Math.random()*60}
 function startRoutine(a,kind){
- a.routineCD=homeDelay(a)
  const task=kind||(a.name==='Mom'?'Watering flowers':'Bathroom')
- a.pendingTask=task
- if(task==='Watering flowers')seek(a,pt(11.8,17.5),'Watering flowers')
- else if(task==='Homework'){inspection=Math.max(inspection,time+(level===2?28:46));seek(a,pt(2.32,2.3),'Homework')}
- else{say('Dad: I’m going to the bathroom');seek(a,pt(16.2,9.64),'Bathroom')}
+ a.routineCD=homeDelay()
+ a.nextTask=task==='Homework'?(a.name==='Mom'?'Watering flowers':'Bathroom'):'Homework'
+ a.pendingTask=''
+ if(task==='Watering flowers')seek(a,pt(11.8,17.5),task)
+ else if(task==='Homework')seek(a,pt(2.32,2.3),task)
+ else seek(a,pt(16.2,9.64),'Bathroom')
 }
 function queueRoutine(a){
- const task=a.pendingTask||a.nextTask
+ const task=level?a.nextTask:(a.name==='Mom'?'Watering flowers':'Bathroom')
  a.pendingTask=task;a.announceKind=task;a.announceCD=2
  voice(a.name.toLowerCase(),task==='Homework'?'homework':'notice')
  say(a.name+(task==='Watering flowers'?': Going outside to water the flowers':task==='Homework'?': Coming to check your homework':': Gotta use the bathroom'))
@@ -752,9 +854,6 @@ function parent(a,dt){
  if(a.lockedIn>0){
   a.lockedIn-=dt;a.angle=-pi/2;a.reach=(a.lockedIn%4.5)<.55?.45:0;a.phase+=dt*2
   if(Math.floor((a.lockedIn+dt)/8)!=Math.floor(a.lockedIn/8)){say(a.name+': Let me out of the pantry!');if(dist(a,p)<8)voice(a.name.toLowerCase(),'trapped')}
-  if(a.lockedIn<24&&partner&&!busy(partner)&&partner.asleep<=0&&partner.lockedIn<=0&&!partner.alert&&partner.reason!='Unlock pantry'&&partner.wait<=10){
-   seek(partner,pt(9.6,12.5),'Unlock pantry')
-  }
   if(a.lockedIn<=0){pantry.locked=false;toggle(pantry,true,true);a.reason='';say(a.name+' broke out of the pantry!')}
   let vx=a.x,vz=a.z
  if(a.task=='Watching TV'){vx=3.6;vz=13.85}
@@ -794,34 +893,32 @@ function parent(a,dt){
   motion=null;hidden=false;hidingSpot=null;climb=null
   voice(a.name.toLowerCase(),'scold');voice('child','gasp')
   if(--attempts==0)return panel('Back to<br><i>bed</i>',a.name+' caught you. Try a delayed distraction or another route.')
-  p=pt(1.85,1.85);yaw=0;pitch=-.32;studying=true;parents.forEach(home);inspection=time+(level===2?22:35);alarm=0
+  parents.forEach(home);alarm=washer=0
   kettle=0;microwaveTimer=0;dogBarkTimer=0;dogState=dogFed?'sleep':'idle';windowOpen=false;sash.position.x=0
   objects.find(o=>o.id=='window').label='Open kitchen window';power=true;fridgeOpen=false;objects.find(o=>o.id=='fridge').label='Open fridge'
   for(let d of doors){d.open=false;d.auto=0;d.locked=false;d.obj.label=d.z==0?'Open back door':d.z==15?'Open front door':d==pantry?'Open pantry':'Open door'}
-  if(attempts==1&&level==1)inspection=time+24
-  say(a.name+(attempts==1?' gave a final warning • back to desk!':' sent you back to your desk • clues kept'));return
+  beginChore(a.name);return
  }
  if(a.search){
-  if(a.forgetTimer>0&&a.alert<=0){
-   a.forgetTimer-=dt
-   if(a.forgetTimer<=0){
-    a.search=null;a.spot=null;a.task='';a.taskTimer=0;a.goal=null;a.saw=false;a.notice=0;a.reason='';a.wait=1
-    say(a.name+' forgot and went back to '+(a.name==='Mom'?'the kitchen':'the TV'))
-    return
-   }
+  if(a.forgetTimer>0&&(a.forgetTimer-=dt)<=1e-8){
+   goHome(a);say(a.name+' stopped searching');return
   }
   if((a.searchTime-=dt)<=0){nextStop(a);return}
  }
  checkEvidence(a)
- if(a.task==='Cooking'||a.task==='Watching TV'){a.routineCD-=dt;if(a.routineCD<=0&&a.announceCD<=0&&!busy(a))queueRoutine(a)}
- if(a.announceCD>0&&!busy(a)){
-  a.announceCD-=dt
-  if(a.announceCD<=0){const k=a.announceKind;a.announceKind='';startRoutine(a,k)}
+ // Separate clocks run between scheduled departures. A chase takes priority.
+ if(!a.search&&!a.alert)a.routineCD-=dt
+ if(!busy(a)){
+  const atHome=a.task==='Cooking'||a.task==='Watching TV'
+  if(atHome&&a.announceCD<=0&&a.routineCD<=2)queueRoutine(a)
+  else if(a.announceCD>0){
+   a.announceCD-=dt
+   if(a.announceCD<=0){const k=a.announceKind;a.announceKind='';startRoutine(a,k)}
+  }
  }
  const homeSpot=a.name=='Mom'?pt(12.2,1.5):pt(3.6,13.25)
  if(!a.goal&&!a.task&&a.alert<=0&&a.wait<=0&&a.announceCD<=0){
-  if(a.routineCD<=0)queueRoutine(a)
-  else if(dist(a,homeSpot)>.45)seek(a,homeSpot,a.name=='Mom'?'Cooking':'TV')
+  if(dist(a,homeSpot)>.45)seek(a,homeSpot,a.name=='Mom'?'Cooking':'TV')
   else{
    if(a.name=='Mom'){a.task='Cooking';a.taskTimer=6;a.angle=pi}
    else{if(!tv){tv=true;display.color.set(0x819bcb);objects.find(o=>o.id=='tv').label='Switch off TV'}a.task='Watching TV';a.taskTimer=6;a.angle=pi}
@@ -852,15 +949,12 @@ function parent(a,dt){
    if(finished==='Phone'||finished==='Laundry'){seek(a,homeSpot,a.name==='Mom'?'Cooking':'TV');return}
    if(finished=='Bathroom'){seek(a,pt(13.9,7.6),'Washing hands');return}
    if(finished=='Watering flowers'){
-    a.pendingTask='';a.nextTask='Homework';a.routineCD=homeDelay(a)
     seek(a,homeSpot,'Cooking');return
    }
    if(finished=='Washing hands'){
-    a.pendingTask='';a.nextTask=level===2&&a.nextTask==='Bathroom'?'Homework':'Bathroom';a.routineCD=homeDelay(a)
     seek(a,homeSpot,'TV');return
    }
-   if(a.routineCD<=0&&a.announceCD<=0)queueRoutine(a)
-   else if(finished=='Cooking'){a.task='Cooking';a.taskTimer=6}
+   if(finished=='Cooking'){a.task='Cooking';a.taskTimer=6}
    else if(finished=='Watching TV'){a.task='Watching TV';a.taskTimer=6}
   }
  }else if(dist(a,dest)<.37){
@@ -872,28 +966,23 @@ function parent(a,dt){
   if(a.reason=='Homework'){
    if(studying){
     say(a.name+' saw you studying and left');voice(a.name.toLowerCase(),'homework')
-    if(a.pendingTask==='Homework'){a.pendingTask='';a.nextTask=a.name==='Mom'?'Watering flowers':'Bathroom';a.routineCD=homeDelay(a)}
+    goHome(a,false);return
    }
    else{
     say(a.name+' found your desk empty • calling '+partner.name+'!');voice(a.name.toLowerCase(),'scold')
     a.saw=true
-    if(!busy(partner)&&partner.wait<=10)beginSearch(partner)
+    if(!partner.alert&&!partner.search&&!partner.roof&&partner.asleep<=0&&partner.lockedIn<=0)beginSearch(partner)
     beginSearch(a);return
    }
   }
   if(a.reason=='Restore power'){power=true;beep(155);say(a.name+' restored house power')}
-  if(a.reason=='Unlock pantry'){
-   pantry.locked=false;toggle(pantry,true,true)
-   if(partner&&partner.lockedIn>0){partner.lockedIn=0;partner.reason=''}
-   say(a.name+' unlocked the pantry door!')
-  }
   if(a.reason=='Checking pantry'&&pantry.open&&![p,...parents].some(x=>overlap(pantry,x,.39)))toggle(pantry,false)
-  if(a.reason=='TV'){if(!tv){tv=true;display.color.set(0x819bcb);objects.find(o=>o.id=='tv').label='Switch off TV'}a.goal=null;a.task='Watching TV';a.taskTimer=7;a.tvDrink=0;a.angle=pi;return}
-  if(a.reason=='Cooking'){a.goal=null;a.task='Cooking';a.taskTimer=7;a.angle=pi;return}
+  if(a.reason=='TV'){a.returning=false;if(!tv){tv=true;display.color.set(0x819bcb);objects.find(o=>o.id=='tv').label='Switch off TV'}a.goal=null;a.task='Watching TV';a.taskTimer=7;a.tvDrink=0;a.angle=pi;return}
+  if(a.reason=='Cooking'){a.returning=false;a.goal=null;a.task='Cooking';a.taskTimer=7;a.angle=pi;return}
   if(a.reason=='Watering flowers'){a.goal=null;a.task='Watering flowers';a.taskTimer=12;a.angle=pi;return}
   if(a.reason=='Bathroom'){a.goal=null;a.task='Bathroom';a.taskTimer=10;a.angle=-pi/2;return}
   if(a.reason=='Washing hands'){a.goal=null;a.task='Washing hands';a.taskTimer=3.5;a.angle=pi;return}
-  if(level&&['Noise','Last sighting','Footsteps','Open window'].includes(a.reason)){
+  if(level&&['Noise','Footsteps','Open window'].includes(a.reason)){
    beginSearch(a);a.wait=.85;return
   }
   if(a.goal){a.goal=null;a.alert=0}
@@ -967,9 +1056,9 @@ function tick(dt){
   if(dogEatTimer>0){dogEatTimer-=dt;dogState='eat'}else dogState='sleep'
  }else{
   if(dogBarkTimer>0)dogBarkTimer-=dt
-  if(level>0&&!onRoof&&!motion&&dist(p,pt(-2,-1.5))<(sneak?2:4.2)){
+  if(!chore&&level>0&&!onRoof&&!motion&&dist(p,pt(-2,-1.5))<(sneak?2:4.2)){
    dogState='bark';dogBarkTimer=2
-   if(dogBarkCD<=0){dogBarkCD=6;sfx('bark');noise(pt(-2,-1.5),14);say('The dog is barking! Mom heard it!')}
+   if(dogBarkCD<=0){dogBarkCD=6;sfx('bark');noise(pt(-2,-1.5),14);say('The dog is barking!')}
   }else if(dogBarkTimer<=0)dogState='idle'
  }
  dogActor.animate(time,dogState)
@@ -983,13 +1072,10 @@ function tick(dt){
   if(!busy(parents[0]))distract(parents[0],pt(12.25,8.05),'Laundry')
  }
  if(alarm>0&&(alarm-=dt)<=0){noise(pt(1.9,1.72),16);beep(930);say('The desk alarm is ringing')}
- if(time>=inspection&&level){
- let a=parents.find(a=>a.name==='Mom'&&!busy(a)&&!a.alert&&!a.goal&&a.asleep<=0&&a.lockedIn<=0&&(!a.task||a.task=='Cooking'||a.task=='Watching TV'))
- if(a){inspection=time+(level===2?32:52);seek(a,pt(2.32,2.3),'Homework');say(a.name+' is coming to check your homework')}
- }
  if(mode!=='play')releaseTouch()
  let f=+!!keys.KeyW-!!keys.KeyS+axisY,h=+!!keys.KeyD-!!keys.KeyA+axisX,run=(keys.ShiftLeft||sprinting)&&!sneak
- let v=dt*(motion||hidden||studying||climb?0:sneak?1.55:run?5:3.2)/Math.max(1,Math.hypot(f,h))
+ if(chore?.kind==='laps')run=true
+ let v=dt*(motion||hidden||studying||climb||chore?.kind==='situps'?0:sneak?1.55:run?5:3.2)/Math.max(1,Math.hypot(f,h))
  let x=p.x+v*(f*Math.sin(yaw)+h*Math.cos(yaw)),z=p.z+v*(-f*Math.cos(yaw)+h*Math.sin(yaw))
  let old=pt(p.x,p.z)
  if(onRoof){p.x=T.MathUtils.clamp(x,.29,17.71);p.z=T.MathUtils.clamp(z,.31,14.7)}
@@ -997,7 +1083,7 @@ function tick(dt){
  if(free(pt(p.x,z))&&!blocked(pt(p.x,z),.24))p.z=z}
  let moving=dist(p,old)>.0001
  if(!onRoof&&!climb&&(foot-=dt)<=0&&moving){
-  if(!sneak)noise(p,run?7:4,!run)
+  if(!chore&&!sneak)noise(p,run?7:4,!run)
   foot=sneak?.62:run?.36:.65
   stepSfx('child',sneak?'sneak':run?'run':'walk')
  }
@@ -1010,7 +1096,8 @@ function tick(dt){
  cam.position.set(rest?rest[0]:p.x,rest?rest[1]:(onRoof?3.54:climb?.78*Math.sin(pi*climb.t):porch)+(studying?1.13:sneak?.96:1.52)+(moving?.024*Math.sin(time*11):0),rest?rest[2]:p.z)
  cam.rotation.set(pitch,-yaw,0,'YXZ')
  }
- near=motion||climb||onRoof||hidden||studying?null:target()
+ if(chore)updateChore(dt)
+ near=chore||motion||climb||onRoof||hidden||studying?null:target()
  const roofAction=dist(p,ladderTop)<1.72?'Descend ladder':dist(p,stairTop)<1.55?'Walk down stairs':p.z>13&&Math.abs(p.x-9)<2?(bag.has('Escape rope')?'Lower rope & escape':'Need Escape rope (living room box)'):''
  const label=motion||climb?'':onRoof?roofAction:hidden?'Leave hiding place':studying?'Get up':near?.label
  if(mobile){
@@ -1021,13 +1108,14 @@ function tick(dt){
  }
  $('dot').classList.toggle('ready',!!label)
  $('hint').textContent=motion?(motion.kind=='hide'?(motion.leaving?'Leaving cover…':'Getting into cover…'):motion.down?'Descending…':'Climbing…'):label?(mobile?'Use • '+label.replace('Right-click to climb','Tap Climb'):'Left-click • '+label):onRoof?'Walk to the front edge above the main door':''
- for(let a of parents){parent(a,dt);if(mode==='end')return}
- $('danger').innerHTML=parents.map(a=>'<div>'+a.name+' · '+(a.asleep>0?'Asleep ('+Math.ceil(a.asleep)+'s)':a.lockedIn>0?'Trapped ('+Math.ceil(a.lockedIn)+'s)':a.alert?'Chasing':a.notice>.2?'Suspicious':a.look>0?'Listening':a.search?a.reason:a.task||a.reason||(a.wait>0?'Looking':'Patrol'))+'<meter value="'+a.notice+'" max="1"></meter></div>').join('')
+ if(!chore)for(let a of parents){parent(a,dt);if(mode==='end'||chore)return}
+ $('danger').innerHTML=parents.map(a=>'<div>'+a.name+' · '+(a.asleep>0?'Asleep ('+Math.ceil(a.asleep)+'s)':a.lockedIn>0?'Trapped ('+Math.ceil(a.lockedIn)+'s)':a.alert?'Chasing':a.notice>.2?'Suspicious':a.look>0?'Listening':a.search&&a.forgetTimer>0?a.reason+' '+Math.ceil(a.forgetTimer)+'s':a.task||a.reason||(a.wait>0?'Looking':'Patrol'))+'<meter value="'+a.notice+'" max="1"></meter></div>').join('')
  $('info').innerHTML='<b>'+names[onRoof?11:room(p)]+' • '+(hidden?'Hidden':studying?'Studying':sneak?'Sneaking':run?'Running':'Walking')+'</b><br>'+([...bag].join(' · ')||(mobile?'Tap Plans':'Q • Escape plans'))+(clues.size?'<div id="clues">Clues: '+[...clues].join(' · ')+'</div>':'')+'<br><small>'+levels[level]+'　'+(level?'♥ '.repeat(attempts):'Free exploration')+(alarm>0?'　Alarm '+Math.ceil(alarm):'')+'</small>'
  if(mode==='pc'||mode==='puzzle'){
   $('watch').hidden=false
   $('watch').textContent=($('msg').textContent||'')+'   '+Array.from($('danger').children,x=>x.textContent).join('  /  ')
  }
+ if(chore)choreHUD()
  $('hud').classList.toggle('concealed',hidden)
  let m=$('map').getContext('2d')
  m.fillStyle='#101b2c';m.fillRect(0,0,300,300)
@@ -1041,6 +1129,7 @@ function tick(dt){
  m.textAlign='center';m.font='1px system-ui';m.fillStyle='white'
  for(let [x,z,label] of [[3.8,2.66,'Andrey'],[3.8,9.23,'Parents'],[4,11.99,'Living'],[14,2.91,'Kitchen'],[14,8.74,'Bath'],[13.7,13.39,'Pantry'],[9,7.5,'Hall'],[9,-2.8,'Backyard'],[9,18.55,'Front yard'],[20,19.85,'Car'],[-2,-3.7,'Doghouse'],[16,-2.5,'Ladder'],[20,3.5,'Stairs']])m.fillText(label,x,z)
  for(let o of objects)if(o.m.visible&&!o.door&&o.id!='light'){m.fillStyle='#'+o.m.material.color.getHexString();m.fillRect(o.x-.27,o.z-.27,.54,.54)}
+ if(chore?.target){m.fillStyle='#ffc15e';m.beginPath();m.arc(chore.target.x,chore.target.z,.82,0,2*pi);m.fill()}
  for(let n of [...parents,p]){m.save();m.translate(n.x,n.z);m.rotate(n==p?yaw:pi-n.angle);m.fillStyle=n==p?'white':n.name=='Mom'?'#ff86ad':'#6ebaff';m.beginPath();m.moveTo(0,-.93);m.lineTo(.54,.61);m.lineTo(-.54,.61);m.fill();m.restore()}
  m.restore();m.fillStyle='#ffdf9c';m.font='bold 11px system-ui';m.textAlign='center';m.fillText('N  ↑      •      M   TOGGLE MAP',150,21);m.fillText('GATE',150,284)
 }
@@ -1050,8 +1139,10 @@ function frame(t){
  andrey.g.visible=mode=='title'
  arms.g.visible=mode=='play'&&!hidden&&!motion&&!studying&&!climb
  if(['play','pc','puzzle'].includes(mode)){
-  const dt=Math.min(.05,(t-last)/1000)
-  tick(dt)
+  const dt=Math.min(.25,(t-last)/1000)
+  // Keep timers close to elapsed play time on slower phones without skipping collisions.
+  const steps=Math.max(1,Math.ceil(dt/.05))
+  for(let i=0;i<steps&&mode!=='end';i++)tick(dt/steps)
   if(mode==='pc'&&!$('dino').hidden)dino.frame(dt)
  }
  for(let o of objects){o.m.rotation.y=t*.002;if(o.id=='hide')o.m.visible=o!==hidingSpot}

@@ -8,7 +8,7 @@ async function test(){
  const page=await browser.newPage({viewport:{width:375,height:667},isMobile:true,hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- page.setDefaultTimeout(20000)
+ page.setDefaultTimeout(45000)
  const tap=id=>page.tap('#'+id)
  const visible=async ids=>{
   for(const id of ids.split(' ')){
@@ -44,11 +44,13 @@ async function test(){
  await page.goto('about:blank')
  await page.setContent(fs.readFileSync('shell.html','utf8').split('<script')[0])
  const js=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
+ window.windowReady=()=>sash.position.x>=2.26
  window.state=()=>[p.x,p.z,yaw,axisX,axisY,sprinting,mode]
  window.show=id=>{
   level=0;reset();prefs.enter();mode='play';$('menu').hidden=true;$('hud').hidden=false;parents.forEach(a=>a.wait=1000)
   if(id==='window'){p=pt(14.25,1.8);yaw=0;pitch=0;tick(.01);return}
   if(id==='drain'||id==='hatch')return openBoard(id,play)
+  if(id==='situps')return beginChore('Dad',id)
   if(id==='move')return
   near=objects.find(o=>o.id===id);interact(0)
  }`},bundle:true,write:false}).outputFiles[0].text
@@ -70,7 +72,8 @@ async function test(){
  await touch('touchCancel')
  await page.waitForFunction(()=>!state()[3]&&!state()[4]&&!state()[5])
  await show('window');await tap('tuse');await visible('tclimb tuse tsneak twhistle')
- await page.waitForTimeout(1100);await tap('tclimb');await page.waitForFunction(()=>state()[1]<-1)
+ await page.waitForFunction(()=>window.windowReady());await tap('tclimb');await page.waitForFunction(()=>state()[1]<-1)
+ await show('situps');await tap('tuse');await page.waitForFunction(()=>document.querySelector('#danger').textContent.includes('1/20'))
  for(const [width,height] of [[320,568],[844,390],[568,320]]){
   await page.setViewportSize({width,height})
   await show('move');await visible('stick tuse tsneak twhistle tplans map')
