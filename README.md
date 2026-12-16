@@ -19,3 +19,9 @@ Edit game.js for interactions, rules and parent behavior, world.js for the house
 ## Controls
 
 Use WASD to move, mouse to look, left click to interact, right click to climb through the open kitchen window, C to sneak, M for the map and Q for escape plans.
+
+## Mobile
+
+[Play on GitHub Pages](https://anshul2807.github.io/schoolboyrunaway/). Landscape gives a wider view. Drag the left joystick to move, push beyond the rim to run, and swipe the scene with another finger to look around. Aim the center dot and tap Use. At the kitchen window, tap Use to open it, then Climb. Tap the map to expand or shrink it. Plans pauses the game.
+
+Run `node mobile-test.cjs` for touch emulation in Chromium. Set GAME_URL to the deployed URL to smoke-test its controls. GitHub Pages serves index.html from the root of main.

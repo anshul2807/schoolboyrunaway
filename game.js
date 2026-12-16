@@ -3,9 +3,11 @@ import {ascent,hideTrack,hidingPose} from './motion.js'
 import {world,room,names,centers} from './world.js'
 import {person,fpArms,finish,shadow,watchdog} from './decor.js'
 import * as T from 'three'
-const $=id=>document.getElementById(id),s=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.04,65),r=new T.WebGLRenderer({antialias:true}),pi=Math.PI
+const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
+document.body.classList.toggle('mobile',mobile)
+const $=id=>document.getElementById(id),s=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.04,65),r=new T.WebGLRenderer({antialias:!mobile}),pi=Math.PI
 document.body.append(r.domElement)
-onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight);r.setPixelRatio(Math.min(devicePixelRatio,1.5))};onresize()
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.fov=mobile&&cam.aspect<1?86:69;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight);r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5))};onresize()
 s.background=new T.Color(0x83b6dc);s.add(new T.HemisphereLight(0xffebd5,0x9980a0,.94));s.fog=new T.FogExp2(0xb0ccdf,.014)
 const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,12),wood=0x743d2f,oak=0xc58450,linen=0xffdda7,ink=0x202543,red=0xb94c42,teal=0x267676,gold=0xffb543
 const batch=new Map(),objects=[],lights=[],walls=[],parents=[],doors=[],bulbs=[]
@@ -266,6 +268,7 @@ function sfx(kind,flag=true){
  if(kind=='micro'){beep(420,.15);return}
 }
 function panel(title,text,state='end'){
+ releaseTouch();$('menu').scrollTop=0
  mode=state;keys={};document.exitPointerLock?.();$('hud').hidden=true;$('menu').hidden=false;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true;$('title').innerHTML=title;$('story').innerHTML=text;$('start').textContent=state=='pause'?'Resume →':'Play again →';$('levels').hidden=state=='pause'
 }
 function plans(){
@@ -278,8 +281,9 @@ function plans(){
   '<b>Parents & stealth</b><br>Send Dad a fake message from your PC or start the washer to distract Mom. Repeated tricks raise suspicion. Strict searches cover more places, including the roof. Lure a parent into the pantry and close the door behind them to lock them in! Ring the front doorbell to draw Mom outside.','pause')
 }
 function play(){
+ releaseTouch()
  mode='play';keys={};$('hud').hidden=false;$('menu').hidden=true;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true
- audio??=new AudioContext();audio.resume();beep(394);r.domElement.requestPointerLock?.()?.catch(()=>say('Drag to look around'))
+ audio??=new AudioContext();audio.resume();beep(394);if(mobile)return;r.domElement.requestPointerLock?.()?.catch(()=>say('Drag to look around'))
 }
 $('levels').onclick=()=>{level=(level+1)%3;$('levels').textContent='Mode · '+levels[level]}
 $('start').onclick=()=>{if(mode!='pause')reset();play()}
@@ -649,15 +653,18 @@ onkeydown=e=>{
  press(e.code);keys[e.code]=true
 }
 onkeyup=e=>keys[e.code]=false
-onblur=()=>press('Escape')
+onblur=()=>{releaseTouch();keys={};press('Escape')}
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&mode=='play'&&time>mapEscAt)press('Escape')}
 onmousemove=e=>{if(mode=='play'&&!motion&&!climb&&(document.pointerLockElement||e.buttons)){
- yaw+=e.movementX*.004;pitch=T.MathUtils.clamp(pitch-e.movementY*.004,-1.25,1.25)
+ rotateView(e.movementX*.004,e.movementY*.004)
+ }}
+function rotateView(dx,dy){
+ yaw+=dx;pitch=T.MathUtils.clamp(pitch-dy,-1.25,1.25)
  if(hidden&&hidingSpot){
  const rest=hidingPose(hidingSpot)
  yaw=T.MathUtils.clamp(yaw,rest[3]-1,rest[3]+1);pitch=T.MathUtils.clamp(pitch,-.28,.28)
  }
- }}
+}
 function sense(a,dt){
  if(a.asleep>0||a.lockedIn>0)return false
  let d=dist(a,p),dot=((p.x-a.x)*Math.sin(a.angle)+(p.z-a.z)*Math.cos(a.angle))/Math.max(d,.01)
@@ -964,7 +971,8 @@ function tick(dt){
  let a=parents.find(a=>a.name==='Mom'&&!busy(a)&&!a.alert&&!a.goal&&a.asleep<=0&&a.lockedIn<=0&&(!a.task||a.task=='Cooking'||a.task=='Watching TV'))
  if(a){inspection=time+(level===2?32:52);seek(a,pt(2.32,2.3),'Homework');say(a.name+' is coming to check your homework')}
  }
- let f=+!!keys.KeyW-!!keys.KeyS,h=+!!keys.KeyD-!!keys.KeyA,run=keys.ShiftLeft&&!sneak
+ if(mode!=='play')releaseTouch()
+ let f=+!!keys.KeyW-!!keys.KeyS+axisY,h=+!!keys.KeyD-!!keys.KeyA+axisX,run=(keys.ShiftLeft||sprinting)&&!sneak
  let v=dt*(motion||hidden||studying||climb?0:sneak?1.55:run?5:3.2)/Math.max(1,Math.hypot(f,h))
  let x=p.x+v*(f*Math.sin(yaw)+h*Math.cos(yaw)),z=p.z+v*(-f*Math.cos(yaw)+h*Math.sin(yaw))
  let old=pt(p.x,p.z)
@@ -989,11 +997,17 @@ function tick(dt){
  near=motion||climb||onRoof||hidden||studying?null:target()
  const roofAction=dist(p,ladderTop)<1.72?'Descend ladder':dist(p,stairTop)<1.55?'Walk down stairs':p.z>13&&Math.abs(p.x-9)<2?(bag.has('Escape rope')?'Lower rope & escape':'Need Escape rope (living room box)'):''
  const label=motion||climb?'':onRoof?roofAction:hidden?'Leave hiding place':studying?'Get up':near?.label
+ if(mobile){
+  $('tclimb').hidden=!(near?.id==='window'&&windowOpen)
+  $('tsneak').setAttribute('aria-pressed',sneak)
+  $('tsneak').textContent=sneak?'Stand':'Sneak'
+  $('tuse').textContent=hidden?'Leave':studying?'Get up':'Use'
+ }
  $('dot').classList.toggle('ready',!!label)
- $('hint').textContent=motion?(motion.kind=='hide'?(motion.leaving?'Leaving cover…':'Getting into cover…'):motion.down?'Descending…':'Climbing…'):label?'Left-click • '+label:onRoof?'Walk to the front edge above the main door':''
+ $('hint').textContent=motion?(motion.kind=='hide'?(motion.leaving?'Leaving cover…':'Getting into cover…'):motion.down?'Descending…':'Climbing…'):label?(mobile?'Use • '+label.replace('Right-click to climb','Tap Climb'):'Left-click • '+label):onRoof?'Walk to the front edge above the main door':''
  for(let a of parents){parent(a,dt);if(mode==='end')return}
  $('danger').innerHTML=parents.map(a=>'<div>'+a.name+' · '+(a.asleep>0?'Asleep ('+Math.ceil(a.asleep)+'s)':a.lockedIn>0?'Trapped ('+Math.ceil(a.lockedIn)+'s)':a.alert?'Chasing':a.notice>.2?'Suspicious':a.look>0?'Listening':a.search?a.reason:a.task||a.reason||(a.wait>0?'Looking':'Patrol'))+'<meter value="'+a.notice+'" max="1"></meter></div>').join('')
- $('info').innerHTML='<b>'+names[onRoof?11:room(p)]+' • '+(hidden?'Hidden':studying?'Studying':sneak?'Sneaking':run?'Running':'Walking')+'</b><br>'+([...bag].join(' · ')||'Q • Escape plans')+(clues.size?'<div id="clues">Clues: '+[...clues].join(' · ')+'</div>':'')+'<br><small>'+levels[level]+'　'+(level?'♥ '.repeat(attempts):'Free exploration')+(alarm>0?'　Alarm '+Math.ceil(alarm):'')+'</small>'
+ $('info').innerHTML='<b>'+names[onRoof?11:room(p)]+' • '+(hidden?'Hidden':studying?'Studying':sneak?'Sneaking':run?'Running':'Walking')+'</b><br>'+([...bag].join(' · ')||(mobile?'Tap Plans':'Q • Escape plans'))+(clues.size?'<div id="clues">Clues: '+[...clues].join(' · ')+'</div>':'')+'<br><small>'+levels[level]+'　'+(level?'♥ '.repeat(attempts):'Free exploration')+(alarm>0?'　Alarm '+Math.ceil(alarm):'')+'</small>'
  if(mode==='pc'||mode==='puzzle'){
   $('watch').hidden=false
   $('watch').textContent=($('msg').textContent||'')+'   '+Array.from($('danger').children,x=>x.textContent).join('  /  ')
@@ -1029,20 +1043,50 @@ function frame(t){
  lamp.intensity=power&&lights[0].intensity?2:0;lights.forEach((l,i)=>{l.visible=power;bulbs[i].material.color.set(power&&l.intensity?0xffd583:0x544044)});last=t;r.render(s,cam);requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-for(let b of document.querySelectorAll('#tpad button')){
- const k=b.dataset.k
- b.ontouchstart=e=>{e.preventDefault();keys[k]=true}
- b.ontouchend=e=>{e.preventDefault();keys[k]=false}
+// Track the two thumbs independently, including touches that leave the pad.
+const stick=$('stick'),knob=stick.firstElementChild
+let moveId=null,look=null,axisX=0,axisY=0,sprinting=false
+function releaseStick(){
+ moveId=null;axisX=axisY=0;sprinting=false
+ knob.style.transform='';stick.classList.remove('fast')
 }
-$('tuse').ontouchstart=e=>{e.preventDefault();interact(0)}
-$('tclimb').ontouchstart=e=>{e.preventDefault();interact(2)}
-$('tsneak').ontouchstart=e=>{e.preventDefault();press('KeyC')}
-$('tplans').ontouchstart=e=>{e.preventDefault();press('KeyQ')}
-let touchLook=null
-r.domElement.ontouchstart=e=>{if(e.touches.length==1)touchLook={x:e.touches[0].clientX,y:e.touches[0].clientY}}
-r.domElement.ontouchmove=e=>{
- if(mode!='play'||!touchLook||motion||climb)return
- const t=e.touches[0];yaw+=(t.clientX-touchLook.x)*.005;pitch=T.MathUtils.clamp(pitch-(t.clientY-touchLook.y)*.005,-1.25,1.25)
- touchLook={x:t.clientX,y:t.clientY}
+function releaseTouch(){releaseStick();look=null}
+function steer(e){
+ if(e.pointerId!==moveId)return
+ const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
+ const d=Math.hypot(x,y),r=b.width*.34,scale=Math.min(1,r/Math.max(1,d))
+ knob.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
+ const magnitude=Math.min(1,Math.max(0,(d/r-.12)/.88))/Math.max(d,1)
+ axisX=x*magnitude;axisY=-y*magnitude
+ sprinting=d>b.width*.51;stick.classList.toggle('fast',sprinting&&!sneak)
 }
-r.domElement.ontouchend=()=>touchLook=null
+stick.onpointerdown=e=>{
+ if(mode!=='play'||moveId!==null)return
+ e.preventDefault();moveId=e.pointerId;stick.setPointerCapture(moveId);steer(e)
+}
+stick.onpointermove=steer
+stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=e=>{if(moveId===e.pointerId)releaseStick()}
+const surface=r.domElement
+surface.onpointerdown=e=>{
+ if(e.pointerType==='mouse'||mode!=='play')return
+ e.preventDefault()
+ if(look)return
+ surface.setPointerCapture(e.pointerId)
+ look={id:e.pointerId,x:e.clientX,y:e.clientY}
+}
+surface.onpointermove=e=>{
+ if(look?.id!==e.pointerId||mode!=='play')return
+ const sensitivity=2.5/Math.min(620,Math.max(350,innerHeight))
+ if(!motion&&!climb)rotateView((e.clientX-look.x)*sensitivity,(e.clientY-look.y)*sensitivity)
+ look.x=e.clientX;look.y=e.clientY
+}
+surface.onpointercancel=surface.onlostpointercapture=surface.onpointerup=e=>{if(look?.id===e.pointerId)look=null}
+for(const [id,action] of Object.entries({
+ tuse:()=>interact(0),tclimb:()=>interact(2),tsneak:()=>press('KeyC'),
+ tplans:()=>press('KeyQ'),twhistle:()=>press('Space'),map:()=>press('KeyM')
+})){
+ $(id).onclick=()=>{if(mobile&&mode==='play')action()}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){keys={};releaseTouch();if(mode==='play')plans()}
+})
