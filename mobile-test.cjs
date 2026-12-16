@@ -19,35 +19,53 @@ async function test(){
   }
  }
  await page.goto(process.env.GAME_URL||pathToFileURL(process.cwd()+'/index.html').href)
- await visible('start levels')
+ await visible('start levels openSettings')
+ await tap('openSettings')
+ await visible('doneSettings defaults')
+ await page.evaluate(()=>{
+  for(const [id,v] of [['music',0],['sound',45],['response',130]]){
+   const input=document.getElementById(id);input.value=v;input.dispatchEvent(new Event('input'))
+  }
+ })
+ await tap('doneSettings')
+ await page.reload()
+ await tap('openSettings')
+ assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('#preferences output'),o=>o.textContent)),['Muted','45%','130%'])
+ await tap('defaults');await tap('doneSettings')
  await tap('levels');await tap('levels');await tap('start')
  await visible('stick tuse tsneak twhistle tplans map')
+ assert(await page.evaluate(()=>document.querySelector('body>canvas').width>document.querySelector('body>canvas').height))
  await tap('tsneak');await page.waitForFunction(()=>document.querySelector('#tsneak').textContent==='Stand')
  await tap('twhistle');await tap('map');assert(await page.locator('#map.large').count());await tap('map')
- await tap('tplans');await tap('start')
+ await tap('tplans');await tap('openSettings')
+ await visible('doneSettings')
+ await tap('fullscreen');await tap('doneSettings');await tap('start')
  if(process.env.GAME_URL){assert.deepEqual(errors,[]);console.log('Live mobile controls passed');return}
  await page.goto('about:blank')
  await page.setContent(fs.readFileSync('shell.html','utf8').split('<script')[0])
  const js=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
  window.state=()=>[p.x,p.z,yaw,axisX,axisY,sprinting,mode]
  window.show=id=>{
-  level=0;reset();mode='play';$('menu').hidden=true;$('hud').hidden=false;parents.forEach(a=>a.wait=1000)
+  level=0;reset();prefs.enter();mode='play';$('menu').hidden=true;$('hud').hidden=false;parents.forEach(a=>a.wait=1000)
   if(id==='window'){p=pt(14.25,1.8);yaw=0;pitch=0;tick(.01);return}
   if(id==='drain'||id==='hatch')return openBoard(id,play)
   if(id==='move')return
   near=objects.find(o=>o.id===id);interact(0)
  }`},bundle:true,write:false}).outputFiles[0].text
  await page.addScriptTag({content:js})
+ // Resize the emulated handset with native fullscreen off to exercise the rotated fallback.
+ await page.evaluate(()=>{const box=document.getElementById('fullscreen');box.checked=false;box.dispatchEvent(new Event('change'))})
  const show=id=>page.evaluate(x=>window.show(x),id)
  await show('move')
+ await page.waitForFunction(()=>document.body.classList.contains('rotated'))
  const cd=await page.context().newCDPSession(page)
  const touch=(type,...touchPoints)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints})
  const b=await page.locator('#stick').boundingBox()
- const left={x:b.x+b.width/2,y:b.y+b.height/2,id:1},right={x:245,y:334,id:2}
+ const left={x:b.x+b.width/2,y:b.y+b.height/2,id:1},right={x:181,y:334,id:2}
  const before=await page.evaluate(()=>state())
  await touch('touchStart',left)
  await touch('touchStart',left,right)
- await touch('touchMove',{...left,y:left.y-76},{...right,x:288})
+ await touch('touchMove',{...left,x:left.x+76},{...right,y:390})
  await page.waitForFunction(([x,z,yaw])=>{const a=state();return a[5]&&a[2]!==yaw&&Math.hypot(a[0]-x,a[1]-z)>.04},before)
  await touch('touchCancel')
  await page.waitForFunction(()=>!state()[3]&&!state()[4]&&!state()[5])

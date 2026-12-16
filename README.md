@@ -25,3 +25,9 @@ Use WASD to move, mouse to look, left click to interact, right click to climb th
 [Play on GitHub Pages](https://anshul2807.github.io/schoolboyrunaway/). Landscape gives a wider view. Drag the left joystick to move, push beyond the rim to run, and swipe the scene with another finger to look around. Aim the center dot and tap Use. At the kitchen window, tap Use to open it, then Climb. Tap the map to expand or shrink it. Plans pauses the game.
 
 Run `node mobile-test.cjs` for touch emulation in Chromium. Set GAME_URL to the deployed URL to smoke-test its controls. GitHub Pages serves index.html from the root of main.
+
+## Display and settings
+
+Start or resume requests fullscreen by default. On phones the game requests landscape orientation and rotates the play area and touch input together when the browser remains in portrait. Browser controls may stay visible if native fullscreen is unavailable.
+
+Open Settings on the title screen or from Plans during gameplay. Adjust music and sound effects separately, change swipe sensitivity from 25% to 200%, or turn fullscreen off. Preferences are saved in the current browser when local storage is available. Reset restores defaults.

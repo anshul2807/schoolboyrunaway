@@ -1,3 +1,4 @@
+import {preferences} from './preferences.js'
 import {runner,circuit} from './desktop.js'
 import {ascent,hideTrack,hidingPose} from './motion.js'
 import {world,room,names,centers} from './world.js'
@@ -7,7 +8,13 @@ const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
 document.body.classList.toggle('mobile',mobile)
 const $=id=>document.getElementById(id),s=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.04,65),r=new T.WebGLRenderer({antialias:!mobile}),pi=Math.PI
 document.body.append(r.domElement)
-onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.fov=mobile&&cam.aspect<1?86:69;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight);r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5))};onresize()
+const prefs=preferences($,mobile)
+onresize=()=>{
+ const [w,h]=prefs.viewport()
+ cam.aspect=w/h;cam.fov=mobile&&cam.aspect<1?86:69;cam.updateProjectionMatrix()
+ r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5));r.setSize(w,h)
+}
+onresize()
 s.background=new T.Color(0x83b6dc);s.add(new T.HemisphereLight(0xffebd5,0x9980a0,.94));s.fog=new T.FogExp2(0xb0ccdf,.014)
 const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,12),wood=0x743d2f,oak=0xc58450,linen=0xffdda7,ink=0x202543,red=0xb94c42,teal=0x267676,gold=0xffb543
 const batch=new Map(),objects=[],lights=[],walls=[],parents=[],doors=[],bulbs=[]
@@ -173,7 +180,7 @@ function home(a){
  })
 }
 reset()
-function beep(f,d=.24){if(!audio)return;let o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f;v.gain.value=.058;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(v).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
+function beep(f,d=.24){if(!audio)return;let o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f;v.gain.value=.058;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(v).connect(prefs.effects);o.start();o.stop(audio.currentTime+d)}
 let noiseBuf=null
 function getNoiseBuf(){
  if(noiseBuf||!audio)return noiseBuf
@@ -186,7 +193,7 @@ function burst(freq,q,dur,vol,delay=0){
  const t=audio.currentTime+delay,src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain()
  src.buffer=getNoiseBuf();f.type='bandpass';f.frequency.value=freq;f.Q.value=q
  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur)
- src.connect(f).connect(g).connect(audio.destination);src.start(t);src.stop(t+dur+.02)
+ src.connect(f).connect(g).connect(prefs.effects);src.start(t);src.stop(t+dur+.02)
 }
 function voice(who,mood){
  if(!audio)return
@@ -196,7 +203,7 @@ function voice(who,mood){
   o.type=type;o.frequency.setValueAtTime(f0,t+delay);o.frequency.exponentialRampToValueAtTime(f1,t+delay+dur)
   flt.type='bandpass';flt.frequency.value=formant;flt.Q.value=2.4
   g.gain.setValueAtTime(.001,t+delay);g.gain.linearRampToValueAtTime(vol,t+delay+.02);g.gain.exponentialRampToValueAtTime(.001,t+delay+dur)
-  o.connect(flt).connect(g).connect(audio.destination);o.start(t+delay);o.stop(t+delay+dur+.02)
+  o.connect(flt).connect(g).connect(prefs.effects);o.start(t+delay);o.stop(t+delay+dur+.02)
  }
  if(who=='mom'){
   if(mood=='notice')tone('sawtooth',295,385,.18,.07,950)
@@ -235,7 +242,7 @@ function stepSfx(who,kind='walk',vol=1){
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.09)
   burst(kind=='run'?1350:950,1.8,.04,v*.45)
  }
- o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.14)
+ o.connect(g).connect(prefs.effects);o.start(t);o.stop(t+.14)
 }
 function sfx(kind,flag=true){
  if(!audio)return
@@ -243,20 +250,20 @@ function sfx(kind,flag=true){
  if(kind=='door'||kind=='fridge'){
   let o=audio.createOscillator(),v=audio.createGain();o.type='triangle'
   o.frequency.setValueAtTime(flag?140:210,t);o.frequency.exponentialRampToValueAtTime(flag?220:115,t+.18)
-  v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(v).connect(audio.destination);o.start(t);o.stop(t+.21)
+  v.gain.setValueAtTime(.05,t);v.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(v).connect(prefs.effects);o.start(t);o.stop(t+.21)
   burst(kind=='fridge'?420:650,1.4,.12,.018);return
  }
  if(kind=='drawer'){
   let o=audio.createOscillator(),v=audio.createGain();o.type='sine'
   o.frequency.setValueAtTime(flag?240:310,t);o.frequency.linearRampToValueAtTime(flag?330:190,t+.12)
-  v.gain.setValueAtTime(.035,t);v.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(v).connect(audio.destination);o.start(t);o.stop(t+.15)
+  v.gain.setValueAtTime(.035,t);v.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(v).connect(prefs.effects);o.start(t);o.stop(t+.15)
   burst(900,1.2,.11,.02);return
  }
  if(kind=='bark'){
   for(let dt of [0,.15]){
    let o=audio.createOscillator(),v=audio.createGain();o.type='sawtooth'
    o.frequency.setValueAtTime(290,t+dt);o.frequency.exponentialRampToValueAtTime(105,t+dt+.11)
-   v.gain.setValueAtTime(.065,t+dt);v.gain.exponentialRampToValueAtTime(.001,t+dt+.12);o.connect(v).connect(audio.destination);o.start(t+dt);o.stop(t+dt+.13)
+   v.gain.setValueAtTime(.065,t+dt);v.gain.exponentialRampToValueAtTime(.001,t+dt+.12);o.connect(v).connect(prefs.effects);o.start(t+dt);o.stop(t+dt+.13)
   }
   return
  }
@@ -268,7 +275,7 @@ function sfx(kind,flag=true){
  if(kind=='micro'){beep(420,.15);return}
 }
 function panel(title,text,state='end'){
- releaseTouch();$('menu').scrollTop=0
+ releaseTouch();$('menu').classList.toggle('paused',state==='pause');$('menu').scrollTop=0
  mode=state;keys={};document.exitPointerLock?.();$('hud').hidden=true;$('menu').hidden=false;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true;$('title').innerHTML=title;$('story').innerHTML=text;$('start').textContent=state=='pause'?'Resume →':'Play again →';$('levels').hidden=state=='pause'
 }
 function plans(){
@@ -283,10 +290,16 @@ function plans(){
 function play(){
  releaseTouch()
  mode='play';keys={};$('hud').hidden=false;$('menu').hidden=true;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true
- audio??=new AudioContext();audio.resume();beep(394);if(mobile)return;r.domElement.requestPointerLock?.()?.catch(()=>say('Drag to look around'))
+ audio=prefs.enableAudio();beep(394)
+ if(!mobile)r.domElement.requestPointerLock?.()?.catch(()=>say('Drag to look around'))
 }
 $('levels').onclick=()=>{level=(level+1)%3;$('levels').textContent='Mode · '+levels[level]}
-$('start').onclick=()=>{if(mode!='pause')reset();play()}
+$('start').onclick=()=>{
+ if(!$('settings').hidden)return
+ if(mode!='pause')reset()
+ prefs.enter()
+ play()
+}
 function say(t){$('msg').textContent=t;msg=3.5}
 function digit(n){
  if(mode!='lock')return
@@ -427,6 +440,11 @@ function beginSearch(a){
 function terrace(a,dt){
  const t=a.roof
  const top=pt(16.45,.77)
+ // Count roof travel toward the search deadline, then return via the ladder.
+ if(!a.alert&&a.forgetTimer>0&&(a.forgetTimer-=dt)<=0){
+  a.search=[];t.remaining=0
+  if(t.phase==='up')t.phase='down'
+ }
  let height=3.54
  if(t.phase==='up'||t.phase==='down'){
   t.progress+=dt*(t.phase==='up'?1:-1)/3
@@ -642,6 +660,7 @@ r.domElement.onmouseup=e=>{
  if(Math.hypot(e.clientX-click.x,e.clientY-click.y)<6)interact(click.button)
 }
 onkeydown=e=>{
+ if(!$('settings').hidden){if(e.code==='Escape')$('doneSettings').click();return}
  if(e.repeat)return
  if(mode=='lock')return digit(e.key)
  if(mode=='colorlock'){if(e.code=='Escape')play();return}
@@ -783,14 +802,11 @@ function parent(a,dt){
   say(a.name+(attempts==1?' gave a final warning • back to desk!':' sent you back to your desk • clues kept'));return
  }
  if(a.search){
-  if(a.forgetTimer>0&&a.alert<=0&&(!a.roof||a.roof.phase==='scan')){
+  if(a.forgetTimer>0&&a.alert<=0){
    a.forgetTimer-=dt
    if(a.forgetTimer<=0){
-    if(a.roof){a.search=[];a.roof.phase='down';a.roof.remaining=0}
-    else{
-     a.search=null;a.spot=null;a.task='';a.taskTimer=0;a.goal=null;a.saw=false;a.notice=0;a.reason='';a.wait=1
-     say(a.name+' forgot and went back to '+(a.name==='Mom'?'the kitchen':'the TV'))
-    }
+    a.search=null;a.spot=null;a.task='';a.taskTimer=0;a.goal=null;a.saw=false;a.notice=0;a.reason='';a.wait=1
+    say(a.name+' forgot and went back to '+(a.name==='Mom'?'the kitchen':'the TV'))
     return
    }
   }
@@ -1053,7 +1069,7 @@ function releaseStick(){
 function releaseTouch(){releaseStick();look=null}
 function steer(e){
  if(e.pointerId!==moveId)return
- const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
+ const b=stick.getBoundingClientRect(),[x,y]=prefs.delta(e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2)
  const d=Math.hypot(x,y),r=b.width*.34,scale=Math.min(1,r/Math.max(1,d))
  knob.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
  const magnitude=Math.min(1,Math.max(0,(d/r-.12)/.88))/Math.max(d,1)
@@ -1076,8 +1092,9 @@ surface.onpointerdown=e=>{
 }
 surface.onpointermove=e=>{
  if(look?.id!==e.pointerId||mode!=='play')return
- const sensitivity=2.5/Math.min(620,Math.max(350,innerHeight))
- if(!motion&&!climb)rotateView((e.clientX-look.x)*sensitivity,(e.clientY-look.y)*sensitivity)
+ const sensitivity=prefs.response*2.5/Math.min(620,Math.max(350,Math.min(innerWidth,innerHeight)))
+ const [dx,dy]=prefs.delta(e.clientX-look.x,e.clientY-look.y)
+ if(!motion&&!climb)rotateView(dx*sensitivity,dy*sensitivity)
  look.x=e.clientX;look.y=e.clientY
 }
 surface.onpointercancel=surface.onlostpointercapture=surface.onpointerup=e=>{if(look?.id===e.pointerId)look=null}
