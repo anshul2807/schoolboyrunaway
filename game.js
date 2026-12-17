@@ -3,15 +3,30 @@ import {runner,circuit} from './desktop.js'
 import {ascent,hideTrack,hidingPose} from './motion.js'
 import {world,room,names,centers} from './world.js'
 import {person,fpArms,finish,shadow,watchdog} from './decor.js'
+import {escapeJournal,deskNote} from './journal.js'
 import * as T from 'three'
 const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
 document.body.classList.toggle('mobile',mobile)
-const $=id=>document.getElementById(id),s=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.04,65),r=new T.WebGLRenderer({antialias:!mobile}),pi=Math.PI
-document.body.append(r.domElement)
+const $=id=>document.getElementById(id),s=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.04,65),pi=Math.PI
+const surface=document.createElement('canvas')
+let lastRenderMode=''
+let r
+try{
+ r=new T.WebGLRenderer({canvas:surface,antialias:!mobile})
+ document.body.append(surface)
+}catch(error){
+ console.warn('Unable to start WebGL 2',error)
+ $('menu').hidden=true
+ $('graphicsError').hidden=false
+ $('retry').onclick=()=>location.reload()
+ $('retry').focus()
+}
 const prefs=preferences($,mobile)
 onresize=()=>{
+ lastRenderMode=''
  const [w,h]=prefs.viewport()
  cam.aspect=w/h;cam.fov=mobile&&cam.aspect<1?86:69;cam.updateProjectionMatrix()
+ if(!r)return
  r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5));r.setSize(w,h)
 }
 onresize()
@@ -133,6 +148,11 @@ const palette=[
 ]
 let p,yaw,pitch,time,hidden,sneak,near,alarm,bag,clues,msg,mode='title',keys={},audio,studying,attempts,level=1
 const levels=['Practice','Normal','Strict']
+const journal=escapeJournal($)
+function progress(){
+ return {bag,clues,safeOpen,gateLatchOff,pcUnlocked,toolboxOpen,microwaveTimer,microwaveDone,dogFed,
+         mugDrugged,tv,kitUnlocked,power,onRoof,outside:room(p)>6,windowOpen}
+}
 const dino=runner($('dino'),beep)
 let nextText,washer,bathChanged,pcAsleep
 const bathroom=doors.find(d=>d.x===10.5&&d.z===8.5)
@@ -153,7 +173,7 @@ const ring=new T.Mesh(new T.RingGeometry(.69,.79,48),lit(0xffd56a))
 ring.rotation.x=-pi/2;beacon.add(ring)
 const gem=new T.Mesh(new T.OctahedronGeometry(.19),lit(0xffc14d))
 gem.scale.y=1.65;beacon.add(gem)
-let chore=null
+let chore=null,contextMessage=null,highlighted=null
 function clearChore(){
  chore=null;beacon.visible=false;$('tuse').hidden=false
  for(const pile of piles)pile.group.visible=false
@@ -161,7 +181,7 @@ function clearChore(){
 }
 function beginChore(who,kind=['laps','leaves','situps'][Math.floor(Math.random()*3)]){
  clearChore()
- keys={};releaseTouch();sneak=studying=false;near=null
+ keys={};releaseTouch();sneak=studying=false;near=null;clearContext();highlight(null)
  $('map').classList.remove('large');$('hud').classList.add('grounded')
  chore={kind,who,count:0,phase:0,target:null}
  p=kind==='situps'?pt(4.45,3.64):pt(9,18)
@@ -219,15 +239,24 @@ function choreHUD(){
  $('tuse').textContent=sit?'Sit up':'Collect'
  $('tuse').hidden=lap
 }
+function clearMicrowave(){
+ microwaveTimer=0;microwaveDone=false;microwaveGlow.color.setHex(0x202433)
+ objects.find(o=>o.id==='microwave').label='Use microwave'
+}
 function reset(){
  clearChore()
+ journal.reset()
+ $('map').classList.remove('large')
+ $('msg').textContent=''
+ clearContext()
+ highlight(null)
  nextText=washer=0;bathChanged=pcAsleep=false
  objects.find(o=>o.id==='pc').label='Use computer'
  motion=standing=null;windowOpen=onRoof=false;climb=null;power=true;sash.position.x=0
  objects.find(o=>o.id=='window').label='Open kitchen window'
  hidingSpot=null;kettle=0;tv=false;display.color.set(0x202433)
  objects.find(o=>o.id=='tv').label='Switch on TV'
- safeCode=['1804','2307','1408','2611','0915'][Math.floor(Math.random()*5)];entered=''
+ safeCode=['1804','2307','1408','2611','1509'][Math.floor(Math.random()*5)];entered=''
  updateCalendar(safeCode)
  const idxs=[0,1,2,3,4].sort(()=>Math.random()-.5).slice(0,4)
  colorCode=idxs;colorGuess=[0,0,0,0]
@@ -236,8 +265,7 @@ function reset(){
  updateNote(pcPass)
  safeOpen=toolboxOpen=pcUnlocked=gateLatchOff=kitUnlocked=false
  gateLatch.color.setHex(0xff5a5a)
- microwaveTimer=0;microwaveDone=false;microwaveGlow.color.setHex(0x202433)
- objects.find(o=>o.id=='microwave').label='Use microwave'
+ clearMicrowave()
  dogFed=false;dogState='idle';dogEatTimer=dogBarkTimer=dogBarkCD=0
  objects.find(o=>o.id=='dog').label='Check doghouse'
  mugDrugged=false;mugLiquid.material.color.setHex(0x52301b)
@@ -359,24 +387,39 @@ function sfx(kind,flag=true){
  if(kind=='micro'){beep(420,.15);return}
 }
 function panel(title,text,state='end'){
- releaseTouch();$('menu').classList.toggle('paused',state==='pause');$('menu').scrollTop=0
- mode=state;keys={};document.exitPointerLock?.();$('hud').hidden=true;$('menu').hidden=false;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true;$('title').innerHTML=title;$('story').innerHTML=text;$('start').textContent=state=='pause'?'Resume →':'Play again →';$('levels').hidden=state=='pause'
+ releaseTouch();keys={};mode=state;document.exitPointerLock?.()
+ const paused=state==='pause'
+ $('hud').hidden=$('lock').hidden=$('colorlock').hidden=$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true
+ $('menu').classList.toggle('paused',paused)
+ $('menu').classList.remove('victory')
+ $('menu').hidden=false;$('menu').scrollTop=0
+ $('title').innerHTML=title;$('story').textContent=text
+ $('journal').hidden=true;$('record').hidden=true
+ $('start').textContent=paused?'Resume':'Play again'
+ $('levels').hidden=paused;$('restart').hidden=!paused
+ $('start').focus({preventScroll:true})
 }
 function plans(){
- if(chore)return panel('Punishment','Finish your task to return to your desk. Follow the gold markers outside or perform one sit-up per tap.','pause')
- const step=(done,text)=>done?'<s>'+text+'</s>':text
- panel('Escape <i>plans</i>',
-  '<b>01 · Front gate</b><br>'+step(bag.has('Screwdriver')||bag.has('Gate key'),'Kitchen fridge magnets → Living room toolbox → Screwdriver')+' → '+step(bag.has('Gate key'),'Bathroom pipe puzzle → Gate key')+' + '+step(gateLatchOff,'Parents’ note → Andrey’s PC → Disable gate latch')+'<br>'+
-  '<b>02 · Side fence</b><br>'+step(safeOpen,'Kitchen calendar → Parents’ room safe → Car key')+' → '+step(bag.has('Pliers'),'Driveway car trunk → Pliers')+' → Side fence<br>'+
-  '<b>03 · Pantry tunnel</b><br>'+step(bag.has('Warm meat')||dogFed,'Fridge meat → Microwave (power on) → Feed backyard dog → Crowbar')+' + '+step(bag.has('Pantry key'),'Parents’ room vase → Pantry key')+' → Pantry trapdoor → Light grid<br>'+
-  '<b>04 · Roof escape</b><br>'+step(bag.has('Escape rope'),'Bathroom sleeping pills → Dad’s mug + TV → Dad sleeps → Living room rope box')+' → Roof front edge<br><br>'+
-  '<b>Parents & stealth</b><br>Both parents chase on sight and search for 30 seconds after losing you. An empty desk during a homework check brings them both. Distract Dad by text or Mom with the washer. Lure a parent into the pantry and close the door behind them to lock them in! Ring the front doorbell to draw Mom outside.','pause')
+ $('map').classList.remove('large')
+ if(chore)return panel('Punishment',chore.kind==='laps'?'Run three laps through the gold markers.':chore.kind==='leaves'?'Follow the gold marker and collect all six piles of leaves.':'Do 20 sit-ups. Wait for each repetition to finish before starting the next.','pause')
+ panel('Escape plans','','pause')
+ journal.show(progress(),level)
+}
+function win(route){
+ voice('child','chime')
+ panel('Out at<br><i>last!</i>',route+' • '+levels[level]+' • '+Math.ceil(time)+' seconds')
+ journal.complete(route)
 }
 function play(){
  releaseTouch()
  mode='play';keys={};$('hud').hidden=false;$('menu').hidden=true;$('lock').hidden=true;$('colorlock').hidden=true;$('pc').hidden=$('puzzle').hidden=$('watch').hidden=true
  audio=prefs.enableAudio();beep(394)
- if(!mobile)r.domElement.requestPointerLock?.()?.catch(()=>say('Drag to look around'))
+ if(!mobile)surface.requestPointerLock?.()?.catch(()=>say('Drag to look around'))
+}
+$('restart').onclick=()=>{
+ if(mode!=='pause'||!$('settings').hidden)return
+ if(!confirm('Restart this run? Items and clues from this run will be lost.'))return
+ reset();prefs.enter();play()
 }
 $('levels').onclick=()=>{level=(level+1)%3;$('levels').textContent='Mode · '+levels[level]}
 $('start').onclick=()=>{
@@ -385,7 +428,14 @@ $('start').onclick=()=>{
  prefs.enter()
  play()
 }
-function say(t){$('msg').textContent=t;msg=3.5}
+function say(t,context=null){
+ $('msg').textContent=t;msg=3.5;contextMessage=context
+}
+function clearContext(context){
+ if(contextMessage && (!context || context===contextMessage)){
+  msg=0;contextMessage=null;$('msg').textContent=''
+ }
+}
 function digit(n){
  if(mode!='lock')return
  if(n=='×'||n=='Escape')return play()
@@ -406,7 +456,7 @@ function renderColorSlots(){
  colorGuess.forEach((ci,idx)=>{
   let b=document.createElement('button')
   b.style.background=palette[ci].css;b.textContent=palette[ci].name
-  b.onclick=()=>{colorGuess[idx]=(colorGuess[idx]+1)%palette.length;beep(310+idx*35,.08);renderColorSlots()}
+  b.onclick=()=>{$('colorError').textContent='';colorGuess[idx]=(colorGuess[idx]+1)%palette.length;beep(310+idx*35,.08);renderColorSlots()}
   wrap.append(b)
  })
 }
@@ -415,7 +465,13 @@ $('cunlock').onclick=()=>{
  if(colorGuess.every((v,i)=>v===colorCode[i])){
   toolboxOpen=true;bag.add('Screwdriver');objects.find(o=>o.id=='toolbox').m.visible=false;near=null
   beep(698);play();say('Toolbox unlocked! Found Screwdriver')
- }else{beep(120);$('cclue').textContent='Wrong sequence — check the 4 kitchen fridge magnets'}
+ }else{beep(120);$('colorError').textContent='Wrong order. Try again.'}
+}
+function updateAlarmButton(){
+ const button=$('pcalarm')
+ const label=alarm>0?'Disarm desk alarm ('+Math.ceil(alarm)+'s)':'Desk alarm · Clear'
+ if(button.textContent!==label)button.textContent=label
+ button.disabled=alarm<=0
 }
 function screen(view='apps'){
  for(const id of ['apps','securityview','sms','dino'])$(id).hidden=view!==id
@@ -425,7 +481,7 @@ function screen(view='apps'){
   $('pcinput').hidden=$('pclogin').hidden=pcUnlocked
   $('pcgate').hidden=$('pcalarm').hidden=!pcUnlocked
   $('pcgate').textContent=gateLatchOff?'Arm gate':'Disarm gate'
-  $('pcalarm').textContent=alarm>0?'Disarm desk alarm ('+Math.ceil(alarm)+'s)':'Desk alarm · Clear'
+  updateAlarmButton()
   $('pcinput').value=''
   $('pcclue').textContent=pcUnlocked?'Front gate · '+(gateLatchOff?'Disarmed':'Armed'):[...clues].find(x=>x.startsWith('PC pass:'))||'Password hint · Parents’ nightstand'
   if(!pcUnlocked)$('pcinput').focus()
@@ -464,12 +520,12 @@ $('pcinput').onkeydown=e=>{if(e.key=='Enter')$('pclogin').click()}
 $('pcgate').onclick=()=>{
  if(!pcUnlocked)return
  gateLatchOff=!gateLatchOff;gateLatch.color.setHex(gateLatchOff?0x4de88a:0xff5a5a)
- beep(740);play();say(gateLatchOff?'Gate disarmed • you still need the key':'Gate alarm armed')
+ beep(740);play();say(!gateLatchOff?'Gate alarm armed':bag.has('Gate key')?'Gate ready • head to the front yard':'Gate disarmed • you still need the key')
 }
 $('pcalarm').onclick=()=>{
- if(!pcUnlocked)return
- if(alarm>0){alarm=0;beep(640);$('pcstatus').textContent='Desk alarm disarmed';screen('securityview')}
- else $('pcstatus').textContent='Desk alarm is not active'
+ if(!pcUnlocked||alarm<=0)return
+ alarm=0;clearContext('alarm');beep(640);updateAlarmButton()
+ $('pcstatus').textContent='Desk alarm disarmed'
 }
 function openBoard(id,done){
  mode='puzzle';keys={};document.exitPointerLock?.();$('hud').hidden=true;$('puzzle').hidden=false
@@ -590,7 +646,7 @@ function noise(q,radius,small=false){
   if(!repeat&&level!=2){a.angle=Math.atan2(q.x-a.x,q.z-a.z);a.look=1.3;return}
  }
  if(small)seek(a,q,'Footsteps')
- else if(q===p&&keys.ShiftLeft)seek(a,q,'Noise')
+ else if(q===p&&(keys.ShiftLeft||keys.ShiftRight))seek(a,q,'Noise')
  else distract(a,q,'Noise')
  return
  }}
@@ -631,8 +687,8 @@ function animateMotion(dt){
  if(m.t<1)return
  if(m.kind=='hide'){
   hidden=!m.leaving
-  if(!hidden){hidingSpot=standing=null;for(let a of parents)a.anchor=null}
-  else say(hidingSpot.closet?'Inside wardrobe • stay quiet':'Under the bed')
+  if(!hidden){clearContext('hide');hidingSpot=standing=null;for(let a of parents)a.anchor=null}
+  else say(hidingSpot.closet?'Inside wardrobe • stay quiet':'Under the bed','hide')
  }else{onRoof=!m.down;p=pt(x,z);say(onRoof?'On the roof • walk to the front edge':'Back in the yard')}
  yaw=heading;pitch=tilt;motion=null
 }
@@ -641,8 +697,9 @@ function interact(button){
  if($('map').classList.contains('large')){$('map').classList.remove('large');return}
  if(chore){if(button===0)doChore();return}
  if(button===2&&near?.id=='window'&&!hidden&&!studying){
- if(!windowOpen)return say('Left-click to open the window first')
- if(sash.position.x<2.26)return say('Wait for the window to slide open')
+ if(!windowOpen)return say('Left-click to open the window first','window')
+ if(sash.position.x<2.26)return say('Wait for the window to slide open','window')
+ clearContext('window')
  climb={start:{...p},end:pt(14.25,p.z>0?-1.15:1.79),t:0};voice('child','effort')
  return
  }
@@ -653,18 +710,17 @@ function interact(button){
  if(dist(p,stairTop)<1.55)return travel('stairs',true)
  if(p.z>13&&Math.abs(p.x-9)<2){
   if(!bag.has('Escape rope'))return say('Too high to jump! Find the Escape rope in the living room rope box')
-  voice('child','chime');panel('Out at<br><i>last!</i>','Roof escape • '+levels[level]+' • '+Math.ceil(time)+' seconds. You lower the rope and join your friends as the lanterns rise over the river.')
+  win('Roof escape')
  }
  return
  }
  if(hidden)return conceal(hidingSpot,true)
- if(studying){studying=false;return}
+ if(studying){studying=false;clearContext('study');return}
  if(!near)return
  let o=near
  function take(t){bag.add(t);o.m.visible=false;near=null;voice('child','chime');say('Found '+t)}
- function win(t){voice('child','chime');panel('Out at<br><i>last!</i>',t+' • '+levels[level]+' • '+Math.ceil(time)+' seconds. You reach the bridge as the lanterns rise over the river.')}
  switch(o.id){
- case 'window':windowOpen=!windowOpen;o.label=windowOpen?'Close window　·　Right-click to climb':'Open kitchen window';sfx('drawer',windowOpen);return
+ case 'window':clearContext('window');windowOpen=!windowOpen;o.label=windowOpen?'Close window　·　Right-click to climb':'Open kitchen window';sfx('drawer',windowOpen);return
  case 'ladder':case 'stairs':return travel(o.id,false)
  case 'power':power=!power;beep(155);return say(power?'House power restored':'House power off')
  case 'calendar':{const d=safeCode.slice(0,2)+'/'+safeCode.slice(2);clues.add('Safe PIN: '+d);voice('child','paper');return say('Calendar anniversary circled: '+d)}
@@ -674,11 +730,11 @@ function interact(button){
   nightOpen=false;sfx('drawer',false);o.label='Open nightstand drawer';return say('Closed nightstand drawer')
  case 'drawer':
   if(!drawerOpen){drawerOpen=true;sfx('drawer',true);o.label=deskCluePaper.visible?'Read desk clue':'Close desk drawer';return say('Opened desk drawer')}
-  if(deskCluePaper.visible){deskCluePaper.visible=false;clues.add('Desk clue');voice('child','paper');o.label='Close desk drawer';return say('Clue: Kitchen has calendar & magnets; Bathroom has pills & drain; Dad drops key by TV')}
+  if(deskCluePaper.visible){deskCluePaper.visible=false;clues.add('Desk clue');voice('child','paper');o.label='Close desk drawer';return say(deskNote)}
   drawerOpen=false;sfx('drawer',false);o.label='Open desk drawer';return say('Closed desk drawer')
- case 'magnets':{const seq=colorCode.map(i=>palette[i].name).join(' · ');clues.add('Magnets: '+colorCode.map(i=>palette[i].name[0]).join('-'));voice('child','paper');return say('Fridge magnets: '+seq)}
+ case 'magnets':{const seq=colorCode.map(i=>palette[i].name).join(' · ');clues.add('Magnets: '+seq);voice('child','paper');return say('Fridge magnets: '+seq)}
  case 'safe':if(safeOpen)return say('Safe already opened');mode='lock';keys={};entered='';document.exitPointerLock?.();$('hud').hidden=true;$('lock').hidden=false;$('display').textContent='––––';$('clue').textContent=[...clues].find(x=>x.startsWith('Safe PIN:'))||'Check the kitchen wall calendar';return
- case 'toolbox':if(toolboxOpen)return say('Toolbox already opened');mode='colorlock';keys={};colorGuess=[0,0,0,0];document.exitPointerLock?.();$('hud').hidden=true;$('colorlock').hidden=false;$('cclue').textContent=[...clues].find(x=>x.startsWith('Magnets:'))||'Match the 4 kitchen fridge magnets (left to right)';renderColorSlots();return
+ case 'toolbox':if(toolboxOpen)return say('Toolbox already opened');mode='colorlock';$('colorError').textContent='';keys={};colorGuess=[0,0,0,0];document.exitPointerLock?.();$('hud').hidden=true;$('colorlock').hidden=false;$('cclue').textContent=[...clues].find(x=>x.startsWith('Magnets:'))||'Match the 4 kitchen fridge magnets (left to right)';renderColorSlots();return
  case 'pc':if(!power)return say('No power • check the backyard fuse box');openPC();return
  case 'fridge':
   if(!fridgeOpen){fridgeOpen=true;sfx('fridge',true);o.label=meatMesh.visible?'Take frozen meat':'Close fridge';return say('Opened fridge')}
@@ -687,7 +743,7 @@ function interact(button){
  case 'microwave':
   if(!power)return say('No power • check the backyard fuse box')
   if(microwaveTimer>0)return say('Thawing meat… '+Math.ceil(microwaveTimer)+'s')
-  if(microwaveDone){microwaveDone=false;microwaveGlow.color.setHex(0x202433);o.label='Use microwave';return take('Warm meat')}
+  if(microwaveDone){clearMicrowave();return take('Warm meat')}
   if(!bag.has('Frozen meat'))return say('Find Frozen meat in the kitchen fridge first')
   bag.delete('Frozen meat');microwaveTimer=4;microwaveGlow.color.setHex(0xffa64d);o.label='Thawing meat…';sfx('micro');return say('Microwave started (4s) — watch out for the beep!')
  case 'dog':
@@ -731,13 +787,13 @@ function interact(button){
   break
  case 'study':case 'hide':
   if(parents.some(a=>(a.alert>0||a.notice>.2)&&clear(a,p)))return say('Get out of sight first')
-  if(o.id=='study'){studying=true;yaw=0;pitch=-.32;say('Studying • keep up appearances')}else conceal(o,false)
+  if(o.id=='study'){studying=true;yaw=0;pitch=-.32;say('Studying • keep up appearances','study')}else conceal(o,false)
   break
  case 'light':{if(!power)return say('Check the fuse box in the backyard');let l=lights[room(o)];l.intensity=l.intensity?0:9;if(room(o)===4)parents[1].bathLight=true;beep(216);return say(l.intensity?'Light on':'Dark • stand still to stay concealed')}
  case 'washer':
   if(washer>0)return say('Wash finishes in '+Math.ceil(washer)+' seconds')
   washer=9;sfx('wash');return say('Washer started • chime in 9 seconds')
- case 'timer':alarm=6;beep(535);return say('Alarm rings in six seconds')
+ case 'timer':alarm=6;beep(535);return say('Alarm rings in six seconds','alarm')
  case 'kettle':kettle=5;beep(360);return say('Kettle whistles in five seconds')
  case 'tv':tv=!tv;display.color.set(tv?0x819bcb:0x202433);o.label=tv?'Switch off TV':'Switch on TV';sfx('tv',tv)
   if(tv){if(!busy(parents[1])&&parents[1].alert<=0&&parents[1].asleep<=0&&parents[1].lockedIn<=0)seek(parents[1],pt(3.6,13.25),'TV')}
@@ -747,14 +803,14 @@ function interact(button){
  }
 }
 let pointer=null
-r.domElement.oncontextmenu=e=>e.preventDefault()
-r.domElement.onmousedown=e=>{
+surface.oncontextmenu=e=>e.preventDefault()
+surface.onmousedown=e=>{
  if(e.button!==0&&e.button!==2)return
  e.preventDefault()
- if(document.pointerLockElement===r.domElement)interact(e.button)
+ if(document.pointerLockElement===surface)interact(e.button)
  else pointer={x:e.clientX,y:e.clientY,button:e.button}
 }
-r.domElement.onmouseup=e=>{
+surface.onmouseup=e=>{
  if(!pointer)return
  const click=pointer;pointer=null
  if(Math.hypot(e.clientX-click.x,e.clientY-click.y)<6)interact(click.button)
@@ -837,9 +893,10 @@ function checkEvidence(a){
   a.saw=true;say(a.name+': Who opened the kitchen window?!');voice(a.name.toLowerCase(),'scold')
   seek(a,pt(14.25,-1.2),'Open window');return
  }
- if(a.name=='Mom'&&fridgeOpen&&room(a)==3){
-  fridgeOpen=false;objects.find(o=>o.id=='fridge').label='Open fridge'
+ if(a.name==='Mom'&&fridgeOpen&&room(a)===3&&a.reason!=='Fridge'&&a.task==='Cooking'){
   say('Mom: Who left the fridge open?');voice('mom','notice')
+  seek(a,pt(16.4,2.55),'Fridge')
+  a.angle=Math.atan2(a.goal.x-a.x,a.goal.z-a.z);a.look=.8
  }
  if(pantry.open&&!pantry.auto&&room(a)==6&&a.reason!='Checking pantry'&&bag.has('Pantry key')){
   say(a.name+': Why is the pantry open?')
@@ -894,7 +951,9 @@ function parent(a,dt){
   voice(a.name.toLowerCase(),'scold');voice('child','gasp')
   if(--attempts==0)return panel('Back to<br><i>bed</i>',a.name+' caught you. Try a delayed distraction or another route.')
   parents.forEach(home);alarm=washer=0
-  kettle=0;microwaveTimer=0;dogBarkTimer=0;dogState=dogFed?'sleep':'idle';windowOpen=false;sash.position.x=0
+  // Only a running cycle has consumed the raw item without producing a pickup.
+  if(microwaveTimer>0){bag.add('Frozen meat');clearMicrowave()}
+  kettle=0;dogBarkTimer=0;dogState=dogFed?'sleep':'idle';windowOpen=false;sash.position.x=0
   objects.find(o=>o.id=='window').label='Open kitchen window';power=true;fridgeOpen=false;objects.find(o=>o.id=='fridge').label='Open fridge'
   for(let d of doors){d.open=false;d.auto=0;d.locked=false;d.obj.label=d.z==0?'Open back door':d.z==15?'Open front door':d==pantry?'Open pantry':'Open door'}
   beginChore(a.name);return
@@ -975,6 +1034,13 @@ function parent(a,dt){
     beginSearch(a);return
    }
   }
+  if(a.reason==='Fridge'){
+   if(fridgeOpen){
+    fridgeOpen=false;sfx('fridge',false);objects.find(o=>o.id==='fridge').label='Open fridge'
+    a.reach=.55;say('Mom closed the fridge')
+   }
+   seek(a,homeSpot,'Cooking');return
+  }
   if(a.reason=='Restore power'){power=true;beep(155);say(a.name+' restored house power')}
   if(a.reason=='Checking pantry'&&pantry.open&&![p,...parents].some(x=>overlap(pantry,x,.39)))toggle(pantry,false)
   if(a.reason=='TV'){a.returning=false;if(!tv){tv=true;display.color.set(0x819bcb);objects.find(o=>o.id=='tv').label='Switch off TV'}a.goal=null;a.task='Watching TV';a.taskTimer=7;a.tvDrink=0;a.angle=pi;return}
@@ -1014,6 +1080,18 @@ function parent(a,dt){
  const anim=walk?(a.alert>0?'chase':'walk'):a.task=='Cooking'?'cook':a.task=='Watering flowers'?'water':a.task=='Watching TV'?'tv':a.task=='Bathroom'?'toilet':a.task=='Washing hands'?'wash':'idle'
  a.animate(a.phase,anim,a.reach>0)
 }
+function highlight(o){
+ if((highlighted?.m??null)===(o?.m??null))return
+ if(highlighted){
+  const {m,scale,color,opacity}=highlighted
+  m.scale.copy(scale);m.material.color.copy(color);m.material.opacity=opacity
+ }
+ highlighted=null
+ if(!o)return
+ const m=o.m
+ highlighted={m,scale:m.scale.clone(),color:m.material.color.clone(),opacity:m.material.opacity}
+ m.material.opacity=1;m.material.color.setHex(0xfff8cb);m.scale.multiplyScalar(1.45)
+}
 function target(){
  let best=null,score=Infinity
  for(const o of objects){
@@ -1024,18 +1102,23 @@ function target(){
  if(!o.door&&o.id!='window'&&!clear(p,o))continue
  if(o.id=='window'&&Math.abs(p.x-o.x)>1.35)continue
  const forward=(o.x-p.x)*Math.sin(yaw)-(o.z-p.z)*Math.cos(yaw)
- if(d>.39&&forward<.54*d)continue
- const sideways=Math.abs((o.x-p.x)*Math.cos(yaw)+(o.z-p.z)*Math.sin(yaw))
- const error=Math.abs(Math.atan2(o.y-cam.position.y,d)-pitch)
- const rank=sideways*2+error*.5+d*.24
+ // Use angular error so close objects beside the camera cannot steal focus.
+ const across=(o.x-p.x)*Math.cos(yaw)+(o.z-p.z)*Math.sin(yaw)
+ const horizontal=Math.abs(Math.atan2(across,forward))
+ const vertical=Math.abs(Math.atan2(o.y-cam.position.y,d)-pitch)
+ const large=o.door||['hide','window','stairs','ladder','gate','fence'].includes(o.id)
+ const margin=large?.39:mobile?.26:.21
+ if(horizontal>margin||vertical>(large?.72:.45))continue
+ const rank=Math.hypot(horizontal,vertical)+d*.035
  if(rank<score){score=rank;best=o}
  }
  return best
 }
-let foot=0,heartCD=0
+let foot=0,heartCD=0,lastInfo='',lastStatus=''
 function tick(dt){
  time+=dt;slide(dt)
  sash.position.x=T.MathUtils.damp(sash.position.x,windowOpen?2.42:0,12,dt)
+ if(sash.position.x>=2.26)clearContext('window')
  fridgeDoor.rotation.y=T.MathUtils.damp(fridgeDoor.rotation.y,fridgeOpen?1.45:0,8,dt)
  deskDrawer.position.z=T.MathUtils.damp(deskDrawer.position.z,drawerOpen?1.16:.74,10,dt)
  nightDrawer.position.z=T.MathUtils.damp(nightDrawer.position.z,nightOpen?5.92:5.56,10,dt)
@@ -1047,7 +1130,7 @@ function tick(dt){
  }
  if(kettle>0&&(kettle-=dt)<=0){noise(pt(11.8,1.65),14);beep(1160,.9);say('Kettle whistling in the kitchen')}
  if(microwaveTimer>0&&(microwaveTimer-=dt)<=0){
-  microwaveDone=true;microwaveGlow.color.setHex(0x66ff99)
+  microwaveTimer=0;microwaveDone=true;microwaveGlow.color.setHex(0x66ff99)
   objects.find(o=>o.id=='microwave').label='Take warm meat'
   noise(pt(15.5,1.5),10);beep(1040,.4);say('Microwave beeped! Take the Warm meat')
  }
@@ -1066,14 +1149,18 @@ function tick(dt){
  o.openFor=Math.max(0,o.openFor-dt)
  if(!motion||motion.kind!='hide'||hidingSpot!==o)for(let g of o.closet)g.rotation.y=T.MathUtils.damp(g.rotation.y,o.openFor?-g.userData.side*1.38:0,7,dt)
  }
- if((msg-=dt)<0)$('msg').textContent=''
+ if(msg>0&&(msg-=dt)<=0){$('msg').textContent='';contextMessage=null}
  if(washer>0&&(washer-=dt)<=0){
   beep(820);say('The washer finished')
   if(!busy(parents[0]))distract(parents[0],pt(12.25,8.05),'Laundry')
  }
- if(alarm>0&&(alarm-=dt)<=0){noise(pt(1.9,1.72),16);beep(930);say('The desk alarm is ringing')}
+ if(alarm>0){
+  alarm=Math.max(0,alarm-dt)
+  if(!alarm){noise(pt(1.9,1.72),16);beep(930);say('The desk alarm rang')}
+  if(mode==='pc'&&!$('securityview').hidden)updateAlarmButton()
+ }
  if(mode!=='play')releaseTouch()
- let f=+!!keys.KeyW-!!keys.KeyS+axisY,h=+!!keys.KeyD-!!keys.KeyA+axisX,run=(keys.ShiftLeft||sprinting)&&!sneak
+ let f=+!!keys.KeyW-!!keys.KeyS+axisY,h=+!!keys.KeyD-!!keys.KeyA+axisX,run=((keys.ShiftLeft||keys.ShiftRight)||sprinting)&&!sneak
  if(chore?.kind==='laps')run=true
  let v=dt*(motion||hidden||studying||climb||chore?.kind==='situps'?0:sneak?1.55:run?5:3.2)/Math.max(1,Math.hypot(f,h))
  let x=p.x+v*(f*Math.sin(yaw)+h*Math.cos(yaw)),z=p.z+v*(-f*Math.cos(yaw)+h*Math.sin(yaw))
@@ -1098,6 +1185,7 @@ function tick(dt){
  }
  if(chore)updateChore(dt)
  near=chore||motion||climb||onRoof||hidden||studying?null:target()
+ highlight(near)
  const roofAction=dist(p,ladderTop)<1.72?'Descend ladder':dist(p,stairTop)<1.55?'Walk down stairs':p.z>13&&Math.abs(p.x-9)<2?(bag.has('Escape rope')?'Lower rope & escape':'Need Escape rope (living room box)'):''
  const label=motion||climb?'':onRoof?roofAction:hidden?'Leave hiding place':studying?'Get up':near?.label
  if(mobile){
@@ -1109,8 +1197,11 @@ function tick(dt){
  $('dot').classList.toggle('ready',!!label)
  $('hint').textContent=motion?(motion.kind=='hide'?(motion.leaving?'Leaving cover…':'Getting into cover…'):motion.down?'Descending…':'Climbing…'):label?(mobile?'Use • '+label.replace('Right-click to climb','Tap Climb'):'Left-click • '+label):onRoof?'Walk to the front edge above the main door':''
  if(!chore)for(let a of parents){parent(a,dt);if(mode==='end'||chore)return}
- $('danger').innerHTML=parents.map(a=>'<div>'+a.name+' · '+(a.asleep>0?'Asleep ('+Math.ceil(a.asleep)+'s)':a.lockedIn>0?'Trapped ('+Math.ceil(a.lockedIn)+'s)':a.alert?'Chasing':a.notice>.2?'Suspicious':a.look>0?'Listening':a.search&&a.forgetTimer>0?a.reason+' '+Math.ceil(a.forgetTimer)+'s':a.task||a.reason||(a.wait>0?'Looking':'Patrol'))+'<meter value="'+a.notice+'" max="1"></meter></div>').join('')
- $('info').innerHTML='<b>'+names[onRoof?11:room(p)]+' • '+(hidden?'Hidden':studying?'Studying':sneak?'Sneaking':run?'Running':'Walking')+'</b><br>'+([...bag].join(' · ')||(mobile?'Tap Plans':'Q • Escape plans'))+(clues.size?'<div id="clues">Clues: '+[...clues].join(' · ')+'</div>':'')+'<br><small>'+levels[level]+'　'+(level?'♥ '.repeat(attempts):'Free exploration')+(alarm>0?'　Alarm '+Math.ceil(alarm):'')+'</small>'
+ const statusHTML=parents.map(a=>'<div>'+a.name+' · '+(a.asleep>0?'Asleep ('+Math.ceil(a.asleep)+'s)':a.lockedIn>0?'Trapped ('+Math.ceil(a.lockedIn)+'s)':a.alert?'Chasing':a.notice>.2?'Suspicious':a.look>0?'Listening':a.search&&a.forgetTimer>0?a.reason+' '+Math.ceil(a.forgetTimer)+'s':a.task||a.reason||(a.wait>0?'Looking':'Patrol'))+'<meter value="'+a.notice+'" max="1"></meter></div>').join('')
+ if(statusHTML!==lastStatus||chore){$('danger').innerHTML=statusHTML;lastStatus=chore?'':statusHTML}
+ const pin=chore?'':journal.pinned(progress())
+ const infoHTML='<b>'+names[onRoof?11:room(p)]+' • '+(hidden?'Hidden':studying?'Studying':sneak?'Sneaking':run?'Running':'Walking')+'</b>'+(pin?'<div class="pinned">'+pin+'</div>':'')+'<br>'+([...bag].join(' · ')||(mobile?'Tap Plans':'Q • Escape plans'))+(clues.size?'<div id="clues">Clues: '+[...clues].join(' · ')+'</div>':'')+'<br><small>'+levels[level]+'　'+(level?'♥ '.repeat(attempts):'Free exploration')+(alarm>0?'　Alarm '+Math.ceil(alarm):'')+'</small>'
+ if(infoHTML!==lastInfo){$('info').innerHTML=infoHTML;lastInfo=infoHTML}
  if(mode==='pc'||mode==='puzzle'){
   $('watch').hidden=false
   $('watch').textContent=($('msg').textContent||'')+'   '+Array.from($('danger').children,x=>x.textContent).join('  /  ')
@@ -1131,10 +1222,15 @@ function tick(dt){
  for(let o of objects)if(o.m.visible&&!o.door&&o.id!='light'){m.fillStyle='#'+o.m.material.color.getHexString();m.fillRect(o.x-.27,o.z-.27,.54,.54)}
  if(chore?.target){m.fillStyle='#ffc15e';m.beginPath();m.arc(chore.target.x,chore.target.z,.82,0,2*pi);m.fill()}
  for(let n of [...parents,p]){m.save();m.translate(n.x,n.z);m.rotate(n==p?yaw:pi-n.angle);m.fillStyle=n==p?'white':n.name=='Mom'?'#ff86ad':'#6ebaff';m.beginPath();m.moveTo(0,-.93);m.lineTo(.54,.61);m.lineTo(-.54,.61);m.fill();m.restore()}
- m.restore();m.fillStyle='#ffdf9c';m.font='bold 11px system-ui';m.textAlign='center';m.fillText('N  ↑      •      M   TOGGLE MAP',150,21);m.fillText('GATE',150,284)
+ m.restore();m.fillStyle='#ffdf9c';m.font='bold 11px system-ui';m.textAlign='center';m.fillText(mobile?'N  ↑      •      TAP TO RESIZE':'N  ↑      •      M   TOGGLE MAP',150,21);m.fillText('GATE',150,284)
 }
 let last=performance.now()
 function frame(t){
+ // Paused and finished scenes sit behind static menus. Only the SVG lanterns move.
+ if((mode==='pause'||mode==='end'||mode==='lock'||mode==='colorlock')&&lastRenderMode===mode){
+  last=t;requestAnimationFrame(frame);return
+ }
+ lastRenderMode=mode
  if(mode=='title'){cam.position.set(6.32,1.68,4.13);cam.lookAt(2.13,1.31,1.88);andrey.animate(t*.0015,'idle')}
  andrey.g.visible=mode=='title'
  arms.g.visible=mode=='play'&&!hidden&&!motion&&!studying&&!climb
@@ -1149,7 +1245,7 @@ function frame(t){
  monitor.visible=power&&!pcAsleep
  lamp.intensity=power&&lights[0].intensity?2:0;lights.forEach((l,i)=>{l.visible=power;bulbs[i].material.color.set(power&&l.intensity?0xffd583:0x544044)});last=t;r.render(s,cam);requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+if(r)requestAnimationFrame(frame)
 // Track the two thumbs independently, including touches that leave the pad.
 const stick=$('stick'),knob=stick.firstElementChild
 let moveId=null,look=null,axisX=0,axisY=0,sprinting=false
@@ -1173,7 +1269,6 @@ stick.onpointerdown=e=>{
 }
 stick.onpointermove=steer
 stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=e=>{if(moveId===e.pointerId)releaseStick()}
-const surface=r.domElement
 surface.onpointerdown=e=>{
  if(e.pointerType==='mouse'||mode!=='play')return
  e.preventDefault()

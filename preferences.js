@@ -91,11 +91,19 @@ export function preferences($,mobile){
  }
  function delta(x,y){return rotated?[y,-x]:[x,y]}
  $('openSettings').onclick=()=>{
+  $('menu').inert=true
   $('settings').hidden=false
   $('doneSettings').focus({preventScroll:true})
  }
+ $('settings').onkeydown=e=>{
+  if(e.key!=='Tab')return
+  const first=$('music'),last=$('doneSettings')
+  if(e.shiftKey&&e.target===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
+ }
  $('doneSettings').onclick=()=>{
   $('settings').hidden=true
+  $('menu').inert=false
   $('openSettings').focus({preventScroll:true})
  }
  for(const id of ['music','sound','response']){

@@ -1,10 +1,130 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101624"><title>Lantern Night</title>
+<!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101624"><title>Lantern Night</title>
 <style>
 body{margin:0;background:#101624;color:#fff3d8;font:16px/1.55 system-ui;overflow:hidden}canvas,section,aside{position:fixed;inset:0}section{z-index:3;background:linear-gradient(90deg,#091225fa,#091225bb 38%,transparent);padding:8vw;display:flex;flex-direction:column;justify-content:center;align-items:start}h1{font:italic bold 9vw/.86 Georgia;margin:25px 0;letter-spacing:-.06em}b,i{color:#ffc15e}b,button{font:700 13px system-ui;letter-spacing:2px;text-transform:uppercase}p{width:min(410px,85vw)}button{background:#ffc15e;padding:17px 30px;border:0;border-radius:6px;cursor:pointer;margin:15px 0}button:hover{background:white}small{color:#cedaec}aside{z-index:1;pointer-events:none;box-shadow:inset 0 0 120px #1409148a}#map{left:auto;right:18px;top:18px;background:#10182dea;border-radius:9px;width:min(27vw,244px)}#info,#hint,#msg{position:absolute;background:#10182de0;padding:10px 18px;border-radius:6px}#info{top:18px;left:18px}#hint,#msg{bottom:10%;left:50%;transform:translateX(-50%)}#msg{bottom:20%;color:#ffc15e}#hint:empty,#msg:empty,[hidden]{display:none!important}#dot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-shadow:0 1px 4px black}#dot.ready{color:#ffda72;font-size:24px}#danger{position:absolute;left:45%;top:9%;text-shadow:0 1px 6px black}
 #levels{background:transparent;color:#ffc15e;border:1px solid #ffc15e;margin-left:8px}#danger{left:50%;transform:translateX(-50%);top:18px;font-size:11px;background:#10182de0;border-radius:8px;padding:8px 16px}meter{display:block;width:156px;height:9px;margin:4px 0}#lock{position:fixed;inset:0;background:#08101fbe;z-index:5;display:grid;place-content:center;text-align:center}#pad{display:grid;grid-template-columns:repeat(3,72px);gap:5px}#pad button{margin:0;font-size:18px}#display{font:32px monospace;margin:14px 0}#clue{margin-bottom:16px}#info{max-width:29vw}.concealed{background:linear-gradient(#130f18bb,transparent 27%,transparent 73%,#130f18bb)}#hint,#msg{width:max-content;max-width:90vw}section{padding:6vw}h1{font-size:min(9vw,16vh);margin:12px 0}@media(max-height:650px){section{padding:2vw 6vw;font-size:14px}h1{font-size:11vh}button{margin:6px 0;padding:12px}p{margin:8px 0}}@media(max-width:800px){#danger{top:26%}#info{font-size:12px}}#map.large{width:min(80vw,80vh);top:50%;left:50%;transform:translate(-50%,-50%);z-index:5}.modal{position:fixed;inset:0;background:#08101fd4;z-index:5;display:grid;place-content:center;text-align:center}.modal small{margin-top:8px}#cslots{display:flex;gap:10px;justify-content:center;margin:16px 0}#cslots button{width:64px;height:64px;margin:0;border:3px solid #fff3d8;padding:0;font-size:11px;color:#101624}#cactions{display:flex;gap:10px;justify-content:center}#cactions button,#pcactions button{margin:6px 0;padding:12px 20px}#pcbox{background:#0d1a2d;border:2px solid #72ffcf;border-radius:10px;padding:22px 28px;min-width:290px}#pcinput{font:28px monospace;letter-spacing:6px;text-transform:uppercase;background:#07101d;color:#72ffcf;border:1px solid #3c6579;border-radius:6px;padding:8px 14px;text-align:center;width:160px;margin:12px auto;display:block}#pcactions{display:flex;gap:10px;justify-content:center}#pcstatus{color:#72ffcf;margin:8px 0;min-height:24px}#clues{color:#a8d5e5;font-size:12px;margin-top:2px}#touch{display:none;position:fixed;inset:0;pointer-events:none;z-index:2}#tact{position:absolute;pointer-events:auto;display:grid}</style>
-<section id="menu"><b>OAK STREET　 /　 SUMMER BREAK</b><h1 id="title">Lantern<br><i>Night</i></h1><p id="story">Grounded on the night of the lantern parade. Your friends are waiting at the bridge. Slip past Mom and Dad and find a way out before the last float goes by.</p><div><button id="start">Sneak out　→</button><button id="levels">Mode · Normal</button><button id="openSettings">Settings</button></div><small id="desktopHelp">WASD move　 Mouse look　 Left click interact　 C sneak<br>Right click climb window　 M map　 Q plans & pause<br>Shift run　 Space whistle</small><small id="mobileHelp">Move with the left stick. Push past the rim to run. Swipe to look, aim the dot and tap Use. Tap the map to enlarge it.</small></section>
-<div id="lock" hidden><b>WALL SAFE</b><div id="display">––––</div><div id="clue"></div><div id="pad"></div></div>
-<div id="colorlock" class="modal" hidden><b>TOOLBOX COLOR LOCK</b><div id="cclue">Match the 4 fridge magnets (left to right)</div><div id="cslots"></div><div id="cactions"><button id="cunlock">Unlock</button><button id="cclose">Close</button></div></div>
+<style>
+#graphicsError h1{font-size:clamp(2rem,8vw,5rem)}
+#colorError{color:#ffbb91;font-weight:600}
+#colorlock{justify-items:center}
+#colorlock small,#lock small{color:#99ecce}
+#pcalarm:disabled{color:#cbd2db;background:#233d50;cursor:default}
+#dot.ready{border-radius:50%;box-shadow:0 0 0 2px #ffda72,0 0 9px #17131d;width:15px;height:15px;line-height:12px;text-align:center}
+#info .pinned{color:#8ef2cd;display:block;font-weight:600;line-height:1.35;margin:3px 0}
+#info .pinned+br{display:none}
+#msg,#hint{overflow-wrap:anywhere}
+#menu{overflow:auto;justify-content:safe center}
+#menu>*{flex-shrink:0}
+#menu.paused{
+ box-sizing:border-box;background:linear-gradient(115deg,#081124f7,#0d1c32db 70%,#14213bba);
+ padding:clamp(1.25rem,5vw,5rem);align-items:center
+}
+#menu.paused>*{box-sizing:border-box;width:min(100%,850px)}
+#menu.paused>#actions{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px;top:0;
+ padding:6px 0;background:#0c172bfa;align-self:center;z-index:3
+}
+#menu.paused>#actions button{font-size:.875rem;letter-spacing:1px;margin:0;padding:12px 19px}
+#menu.paused #actions #restart{margin-left:auto;background:transparent;color:#ffc985;border:1px solid #ffca813d}
+#menu.paused #actions #restart:hover{background:#72372a}
+#menu.paused>b{margin:20px 0 0;color:#93e8cd}
+#menu.paused #title{font-size:clamp(2rem,7vmin,4.2rem);line-height:1;margin:10px 0 24px}
+#menu.paused #story:empty{display:none}
+#journal .routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+#journal article{background:#14253d;border:1px solid #ffffff26;border-radius:12px;padding:16px 18px}
+#journal article:has([aria-pressed=true]){border-color:#89e3c6;background:#12333d}
+#journal header{display:flex;align-items:center;gap:10px}
+#journal svg{stroke:#ffc15e;stroke-width:1.7;fill:none;stroke-linejoin:round;stroke-linecap:round;width:24px;height:24px}
+#journal h2{font-size:1.15rem;margin:0;letter-spacing:-.02em;line-height:1.25}
+#journal h2 span,#record .found{color:#8bf0cb}
+#journal header button{margin:0 0 0 auto;padding:8px 12px;letter-spacing:.5px;min-height:40px;background:#213b54;border:1px solid #87a7c84d;color:#dcf3ff;font-size:.875rem;text-transform:none}
+#journal header button[aria-pressed=true]{background:#8bf0cb;color:#0c2835}
+#journal header button:hover{border-color:white}
+#journal p,#record p{margin:8px 0;width:auto;font-size:1rem;line-height:1.45}
+#journal article>p{color:#ffdb9d}
+#journal summary{color:#c6d7f0;font-size:.925rem;cursor:pointer;padding:6px 0;min-height:24px}
+#journal ul{padding-left:1.35em;margin:6px 0}
+#journal li{margin:4px 0}
+#journal s{color:#92c9c4}
+#journal .notes{margin-top:14px;color:#d6e3f4}
+#journal strong,#record strong{color:#ffcc7a}
+#journal .notes strong{margin-right:8px}
+#menu.paused #actions button:focus-visible,#journal :focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #8ff3db;outline-offset:2px}
+#menu.victory{isolation:isolate;background:#091529}
+#parade{display:none;position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#menu.victory #parade{display:block}
+#menu.victory:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071428fa,#09162cdc 30%,#08162966 57%,transparent 76%)}
+#menu.victory #story{font-weight:600;color:#ffcf7a;margin:10px 0}
+#menu.victory #title{font-size:clamp(2.75rem,12vmin,7.5rem)}
+#record{max-width:440px;width:100%}
+#record ul{list-style:none;margin:4px 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;color:#b9c8e2;gap:4px}
+#menu.victory small{display:none}
+.mobile.wide #menu.paused{padding:var(--t) var(--r) var(--b) var(--l)}
+.mobile.wide #menu.paused>#actions button{padding:9px 11px;min-height:40px;letter-spacing:.4px}
+.mobile.wide #menu.paused>b{display:none}
+.mobile.wide #menu.paused #title{margin:10px 0 14px}
+.mobile.wide #journal .routes{gap:8px}
+.mobile.wide #journal article{padding:10px}
+.mobile.wide #journal h2{font-size:1rem}
+.mobile.wide #journal header{gap:6px}
+.mobile.wide #menu #journal header button{margin:0 0 0 auto;padding:6px 9px;min-height:38px;letter-spacing:0}
+.mobile.wide #menu.paused #journal article>p{margin:4px 0}
+.mobile.wide #menu.paused #journal summary{padding:4px 0}
+.mobile.wide #menu.paused #journal article{padding:8px 12px}
+.mobile.wide #menu.paused #actions{padding:2px 0}
+.mobile.wide #menu.paused #title{font-size:1.85rem;margin:8px 0 10px}
+.mobile.wide #menu.paused #actions #restart{margin-left:auto}
+.mobile.wide #journal p{font-size:.9375rem}
+.mobile.wide #menu.victory #title{font-size:2.25rem}
+.mobile.wide #menu.victory #title br{display:none}
+.mobile.wide #menu.victory #title i:before{content:" "}
+.mobile.wide #menu.victory #record{max-width:60vmax}
+.mobile.wide #menu.victory #record p,.mobile.wide #menu.victory #story{margin:4px 0 8px}
+@media(max-width:670px) and (orientation:portrait){
+ body:not(.rotated) #journal .routes{grid-template-columns:1fr}
+ body:not(.rotated) #menu.paused>#actions button{padding:10px 7px;font-size:.75rem}
+}
+@media(max-height:500px){body:not(.mobile) #menu.paused{padding:12px}}
+@media(prefers-reduced-motion:no-preference){
+ #parade .lift{animation:drift 7s ease-in-out infinite alternate}
+ #parade .late{animation-delay:-4s}
+ @keyframes drift{to{transform:translate(12px,-26px)}}
+}
+</style>
+<section id="menu"><svg id="parade" aria-hidden="true" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="evening" x2="0" y2="1">
+   <stop stop-color="#081633"/><stop offset=".46" stop-color="#354479"/><stop offset=".72" stop-color="#d67969"/><stop offset="1" stop-color="#ffca7b"/>
+  </linearGradient>
+  <linearGradient id="river" x2="0" y2="1"><stop stop-color="#6d5981"/><stop offset="1" stop-color="#0d2345"/></linearGradient>
+  <radialGradient id="aura"><stop stop-color="#ffd078" stop-opacity=".9"/><stop offset="1" stop-color="#ed804b" stop-opacity="0"/></radialGradient>
+  <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#ff743a"/><stop offset=".75" stop-color="#ffd860"/><stop offset="1" stop-color="#fffbcd"/></linearGradient>
+  <g id="lantern"><circle r="65" fill="url(#aura)"/><path d="M-15-18Q0-24 15-18L12 17Q0 24-12 17Z" fill="url(#paper)"/><ellipse cy="17" rx="12" ry="3" fill="#ff9b3c"/><ellipse cy="16" rx="7" ry="3" fill="#fff8ba"/></g>
+  <g id="friend" fill="#0a1532"><circle cy="-54" r="10"/><path d="M-10 0l-2-39q11-14 24 0L10 0Z"/></g>
+  <g id="lights"><use href="#lantern" transform="translate(500 430) scale(.5)"/><use href="#lantern" transform="translate(618 400) scale(.48)"/><use href="#lantern" transform="translate(739 381) scale(.44)"/><use href="#lantern" transform="translate(855 374) scale(.46)"/><use href="#lantern" transform="translate(982 381) scale(.44)"/><use href="#lantern" transform="translate(1100 403) scale(.55)"/></g>
+ </defs>
+ <path fill="url(#evening)" d="M0 0h1200v520H0z"/>
+ <circle cx="937" cy="212" r="170" fill="url(#aura)" opacity=".47"/><circle cx="937" cy="212" r="51" fill="#fff1bc"/>
+ <path fill="#59416a" d="M0 350L410 252 660 370 820 311 1000 360 1140 282 1200 310V500H0Z"/>
+ <path fill="#27274b" d="M0 430L450 317 701 430 788 403 930 444 1200 319V507H0Z"/>
+ <path fill="url(#river)" d="M0 485h1200v215H0z"/>
+ <path fill="none" stroke="#ffba81" stroke-linecap="round" stroke-width="5" opacity=".67" d="M872 502h124m-105 12h56m13 0h39m-141 14h118m-75 22h92m-108 10h74m-33 17h87m-138 15h58m-26 33h120m-45 23h54m-120 17h48"/>
+ <path fill="#101e3c" d="M0 482Q880 247 1200 446v63h-72Q901 306 634 509H0Z"/>
+ <path fill="none" stroke="#14213f" stroke-width="6" d="M420 436Q849 292 1200 421M420 448Q849 304 1200 433"/>
+ <path fill="none" stroke="#14213f" stroke-width="5" d="M500 403v51m118-86v55m121-73v58m116-62v57m127-52v58m118-37v67"/>
+ <use href="#lights"/>
+ <use href="#friend" transform="translate(839 383) scale(.92)"/><use href="#friend" transform="translate(873 382) scale(1.04)"/><use href="#friend" transform="translate(906 385)"/>
+ <path stroke="#0a1532" stroke-linecap="round" stroke-width="8" d="M897 351l-13-26m31 22 19-20m-105 26-14-11-4-17"/>
+ <g class="lift"><use href="#lantern" transform="translate(812 288) scale(.8) rotate(-9)"/><use href="#lantern" transform="translate(1042 150) scale(1.2) rotate(13)"/><use href="#lantern" transform="translate(609 195) scale(.55)"/><use href="#lantern" transform="translate(1148 271) scale(.55)"/></g>
+ <g class="lift late"><use href="#lantern" transform="translate(740 138) scale(1.38) rotate(-10)"/><use href="#lantern" transform="translate(871 78) scale(.48)"/><use href="#lantern" transform="translate(1015 287) scale(.52)"/><use href="#lantern" transform="translate(1123 72) scale(.8)"/></g>
+</svg>
+<b>OAK STREET　 /　 SUMMER BREAK</b><h1 id="title">Lantern<br><i>Night</i></h1><p id="story">Grounded on the night of the lantern parade. Your friends are waiting at the bridge. Slip past Mom and Dad and find a way out before the last float goes by.</p><article id="journal" hidden></article><article id="record" hidden></article><div id="actions"><button id="start">Sneak out</button><button id="levels">Mode · Normal</button><button id="openSettings">Settings</button><button id="restart" hidden>Restart</button></div><small id="desktopHelp">WASD move　 Mouse look　 Left click interact　 C sneak<br>Right click climb window　 M map　 Q plans & pause<br>Shift run　 Space whistle</small><small id="mobileHelp">Move with the left stick. Push past the rim to run. Swipe to look, aim the dot and tap Use. Tap the map to enlarge it.</small></section>
+<section id="graphicsError" role="alert" hidden>
+ <b>Lantern Night</b><h1>3D unavailable</h1>
+ <p>This game needs WebGL 2. Enable graphics acceleration in your browser, restart it and try again. If the problem persists, try a different browser or device.</p>
+ <button id="retry">Retry</button>
+</section>
+<div id="lock" hidden><small>Game paused</small><b>WALL SAFE</b><div id="display">––––</div><div id="clue"></div><div id="pad"></div></div>
+<div id="colorlock" class="modal" hidden><b>TOOLBOX COLOR LOCK</b><div id="cclue">Match the 4 fridge magnets (left to right)</div><div id="colorError" role="status"></div><small>Game paused</small><div id="cslots"></div><div id="cactions"><button id="cunlock">Unlock</button><button id="cclose">Close</button></div></div>
 <style>
 #pcbox,#relay{width:min(480px,83vw);min-width:0;max-height:78vh;overflow:auto;padding:20px;background:linear-gradient(145deg,#17394b,#091527 75%);border:1px solid #71ccb6;border-radius:16px;box-shadow:0 24px 80px #0009;color:#ebf8f5;font:15px/1.45 system-ui}
 #pcbox header,#relay header{display:flex;justify-content:space-between;align-items:center;color:#94f5d8;letter-spacing:2px;font:bold 14px monospace;border-bottom:1px solid #ffffff30;padding-bottom:12px}
@@ -35,7 +155,7 @@ body{margin:0;background:#101624;color:#fff3d8;font:16px/1.55 system-ui;overflow
 <canvas id="dino" width="440" height="162" hidden></canvas>
 <div id="pcstatus"></div><button id="pcback" hidden>Back to apps</button><small>Time keeps moving while you use the computer.</small>
 </div></div>
-<div id="puzzle" class="modal" hidden><div id="relay"><header><span id="pname"></span><button id="leaveboard">Close</button></header><p id="rules"></p><div id="board"></div>Keep an ear out for footsteps.</div></div>
+<div id="puzzle" class="modal" hidden><div id="relay"><header><span id="pname"></span><button id="leaveboard">Close</button></header><p id="rules"></p><div id="board"></div>Time keeps moving. Listen for footsteps.</div></div>
 <div id="watch" hidden></div>
 
 <style>
@@ -86,6 +206,7 @@ button{touch-action:manipulation}
 .mobile.wide #mobileHelp{font-size:12px}
 .mobile.wide #info{max-width:28vmax;max-height:32vmin}
 .mobile.wide #map{width:min(21vmin,96px)}
+.mobile.wide:not(.rotated) #map.large{width:min(86vw,78vh)}
 .mobile.wide #danger{right:auto;left:50%;transform:translateX(-50%)}
 .mobile.wide #touch #tplans{top:var(--t);right:calc(var(--r) + min(21vmin,96px) + 8px);width:74px}
 .mobile.wide #msg,.mobile.wide #hint{max-width:42vmax}

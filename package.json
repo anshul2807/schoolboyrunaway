@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node build.cjs",
+    "test": "node test.cjs && node mobile-test.cjs"
   },
   "keywords": [],
   "author": "",

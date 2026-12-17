@@ -1,11 +1,16 @@
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
-const {pathToFileURL}=require('node:url')
 async function test(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,channel:process.env.CHROME_BIN?undefined:'chrome',args:['--enable-unsafe-swiftshader']})
  try{
  const page=await browser.newPage({viewport:{width:375,height:667},isMobile:true,hasTouch:true})
+ // Keep the actual input and animation loop while omitting expensive 3D
+ // rasterization for quick control checks on machines with a software GPU.
+ if(process.env.QUICK)await page.addInitScript(()=>{
+  for(const draw of ['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced'])
+   WebGL2RenderingContext.prototype[draw]=()=>{}
+ })
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.setDefaultTimeout(45000)
@@ -18,10 +23,18 @@ async function test(){
    }),id+' is unreachable')
   }
  }
- await page.goto(process.env.GAME_URL||pathToFileURL(process.cwd()+'/index.html').href)
+ // Use a stable origin for storage on browsers that disallow file navigation.
+ const local='https://lantern.test/'
+ if(!process.env.GAME_URL)await page.route(local,route=>route.fulfill({path:'index.html',contentType:'text/html; charset=utf-8'}))
+ await page.goto(process.env.GAME_URL||local)
  await visible('start levels openSettings')
  await tap('openSettings')
  await visible('doneSettings defaults')
+ await page.keyboard.press('Tab')
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'music')
+ await page.keyboard.press('Shift+Tab')
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'doneSettings')
+ assert(await page.locator('#menu').evaluate(menu=>menu.inert))
  await page.evaluate(()=>{
   for(const [id,v] of [['music',0],['sound',45],['response',130]]){
    const input=document.getElementById(id);input.value=v;input.dispatchEvent(new Event('input'))
@@ -41,6 +54,18 @@ async function test(){
  await visible('doneSettings')
  await tap('fullscreen');await tap('doneSettings');await tap('start')
  if(process.env.GAME_URL){assert.deepEqual(errors,[]);console.log('Live mobile controls passed');return}
+ const unsupported=await browser.newPage()
+ await unsupported.addInitScript(()=>{
+  const getContext=HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext=function(type,...args){
+   return type==='webgl2'?null:getContext.call(this,type,...args)
+  }
+ })
+ await unsupported.route(local,route=>route.fulfill({path:'index.html',contentType:'text/html; charset=utf-8'}))
+ await unsupported.goto(local)
+ assert(await unsupported.locator('#retry').isVisible())
+ assert(!await unsupported.locator('#menu').isVisible())
+ await unsupported.close()
  await page.goto('about:blank')
  await page.setContent(fs.readFileSync('shell.html','utf8').split('<script')[0])
  const js=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
@@ -77,6 +102,16 @@ async function test(){
  for(const [width,height] of [[320,568],[844,390],[568,320]]){
   await page.setViewportSize({width,height})
   await show('move');await visible('stick tuse tsneak twhistle tplans map')
+  const small=await page.locator('#map').boundingBox()
+  await tap('map')
+  const large=await page.locator('#map').boundingBox()
+  assert(large.width>small.width*2 && large.width<Math.min(width,height),'readable map')
+  await tap('map')
+  assert.deepEqual(await page.locator('#map').boundingBox(),small)
+  await tap('tplans');await visible('start openSettings restart')
+  await page.locator('#journal button').nth(2).tap()
+  await tap('start')
+  await page.waitForSelector('.pinned')
   if(process.env.SHOTS)await page.screenshot({path:'mobile-'+width+'.jpg'})
   await show('pc');await visible('pcclose security message runapp sleep')
   await tap('runapp');await tap('dino');await tap('pcback');await tap('security');await tap('pcinput');await tap('pcclose')

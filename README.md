@@ -37,3 +37,22 @@ Open Settings on the title screen or from Plans during gameplay. Adjust music an
 Mom and Dad schedule their own activities 60–120 seconds apart. A sighting triggers immediate pursuit. Breaking line of sight starts a 30-second search, and being seen again restarts pursuit. A parent who finds your desk empty during a homework check calls the other parent.
 
 In Normal mode, each non-final catch assigns a random task. Follow the gold markers for three laps, collect six leaf piles with Use or a click, or complete twenty sit-ups with one action per repetition. Your items and clues carry over. Strict mode ends on the first catch. Practice allows free exploration.
+
+## Escape journal and controls
+
+Open Plans with Q or the Plans button. Expand a route for its checklist and
+an optional hint, then pin one objective to the HUD. Read the desk drawer
+note again in Plans. Restart asks before clearing a run. The game records
+completed routes locally in this browser, independently of the current run.
+
+Aim the center dot at a marker and look up or down to select it. Either
+Shift key runs when Sneak is off. The wall safe and toolbox pause time.
+The computer, drain and hatch puzzles leave the parents active.
+
+## Regression checks
+
+Use `QUICK=1 node test.cjs` to step gameplay directly, including all four
+endings, interrupted microwave cycles, alarm expiry and targeting. Use
+`QUICK=1 node mobile-test.cjs` for touch controls without 3D rasterization.
+Omit QUICK for the normal rendering path. Set CHROME_BIN for both commands
+if Chromium is installed under a different name.

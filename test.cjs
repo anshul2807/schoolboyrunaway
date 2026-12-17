@@ -4,7 +4,8 @@ try{let page=await b.newPage({viewport:{width:1080,height:650}})
 page.setDefaultTimeout(45000)
 page.on('pageerror',console.error)
 if(!process.env.QUICK){
-await page.goto('file://'+process.cwd()+'/index.html');await page.waitForTimeout(400);await page.screenshot({path:'title.jpg'});await page.click('#start');await page.keyboard.press('c');await page.waitForTimeout(600);console.log(await page.locator('#info').innerText())
+await page.route('https://lantern.test/',route=>route.fulfill({path:'index.html',contentType:'text/html; charset=utf-8'}))
+await page.goto('https://lantern.test/');await page.waitForTimeout(400);await page.screenshot({path:'title.jpg'});await page.click('#start');await page.keyboard.press('c');await page.waitForTimeout(600);console.log(await page.locator('#info').innerText())
 await page.screenshot({path:'play.jpg'})
 }
 await page.goto('about:blank')
@@ -20,7 +21,7 @@ window.preview=kind=>{
  reset();mode='play';level=0;keys={};$('menu').hidden=true;$('hud').hidden=false;parents.forEach(a=>a.wait=100)
  const o=objects.find(o=>kind=='bed'?o.id=='hide'&&!o.closet:kind=='wardrobe'?o.closet:o.id==kind)
  p=pt(o.x+(kind=='bed'?.85:0),o.z+(kind=='stairs'||kind=='ladder'?-.98:kind=='bed'?0:.95))
- yaw=Math.atan2(o.x-p.x,p.z-o.z);pitch=-.15;tick(.01);if(near!=o)throw Error('preview '+kind+' '+near?.id)
+ yaw=Math.atan2(o.x-p.x,p.z-o.z);pitch=Math.atan2(o.y-1.52,dist(p,o));tick(.01);if(near!=o)throw Error('preview '+kind+' '+near?.id)
  interact(0)
  let count=kind=='stairs'?48:kind=='ladder'?31:38
  for(let i=0;i<count;i++)tick(.05)
@@ -36,7 +37,9 @@ window.test=()=>{
  function approach(o){
  let candidates=nodes.filter(n=>!blocked(n,.24)&&dist(n,o)<(o.id=='window'?2.6:1.64)&&(o.door||o.id=='window'&&n.z>0||room(n)==room(o)&&clear(n,o))).sort((a,b)=>dist(a,o)-dist(b,o))
  for(let q of candidates){
- p=pt(q.x,q.z);yaw=Math.atan2(o.x-p.x,p.z-o.z);tick(.001)
+ p=pt(q.x,q.z);yaw=Math.atan2(o.x-p.x,p.z-o.z)
+ pitch=Math.max(-1.25,Math.min(1.25,Math.atan2(o.y-(sneak?.96:1.52),dist(p,o))))
+ tick(.001)
  if(near===o){check(route(start,q).at(-1)===q,'route '+o.id);return}
  }
  throw Error('unreachable '+o.id+' '+o.x+' '+o.z)
@@ -64,7 +67,11 @@ window.test=()=>{
  mode='play';reset();parents.forEach(a=>a.wait=1000)
  use('drawer');check(drawerOpen,'drawer open');for(let j=0;j<15;j++)tick(.05);check(deskDrawer.position.z>.9,'drawer anim')
  use('drawer');check(clues.has('Desk clue'),'desk clue');use('drawer');check(!drawerOpen,'drawer close')
+ colorCode=[1,2,0,3]
  use('magnets');use('toolbox');check(mode=='colorlock','colorlock open')
+ const order=$('cclue').textContent
+ $('cunlock').click()
+ check(order.includes('Blue · Green · Red · Gold')&&$('cclue').textContent===order&&$('colorError').textContent,'magnet order preserved on retry')
  colorGuess=[...colorCode];$('cunlock').click();check(mode=='play'&&bag.has('Screwdriver'),'toolbox unlocked')
  use('drain');check(mode==='puzzle','drain puzzle')
  const tile=i=>$('board').children[i]
@@ -78,9 +85,14 @@ window.test=()=>{
  $('message').click();$('sendmsg').click();check(parents[1].reason==='Phone','fake text')
  $('pcback').click();$('security').click()
  alarm=5;$('pcinput').value=pcPass;$('pclogin').click();check(pcUnlocked,'pc login')
- $('pcalarm').click();check(alarm===0,'alarm disarmed via PC')
+ for(let j=0;j<24;j++)tick(.05)
+ check($('pcalarm').textContent.includes('4s'),'live alarm countdown')
+ $('pcalarm').click();check(alarm===0&&$('pcalarm').disabled,'alarm disarmed via PC')
+ alarm=.08;tick(.05);tick(.05)
+ check($('pcalarm').disabled&&$('pcalarm').textContent.includes('Clear'),'expired alarm')
  $('pcgate').click();check(gateLatchOff&&mode=='play','gate latch disabled')
- use('gate');check(mode=='end','exit gate')
+ check($('msg').textContent.includes('Gate ready'),'gate key already collected')
+ use('gate');check(mode=='end'&&$('menu').classList.contains('victory'),'exit gate')
 
  // Route 2: Side fence (calendar -> safe keypad -> trunk -> fence)
  mode='play';reset();parents.forEach(a=>a.wait=1000)
@@ -96,7 +108,10 @@ window.test=()=>{
  use('microwave');check(microwaveTimer>0,'microwave started')
  for(let j=0;j<85;j++)tick(.05);check(microwaveDone,'microwave done')
  use('microwave');check(bag.has('Warm meat'),'warm meat')
- use('dog');check(dogFed,'dog fed');use('dog');check(bag.has('Crowbar'),'crowbar')
+ plans();$('journal').querySelectorAll('button')[2].click()
+ check(journal.pinned(progress())==='Slip out through the kitchen window','get outside first')
+ play();use('dog');check(dogFed&&journal.pinned(progress()).startsWith('Search the doghouse'),'dog fed, crowbar pending')
+ use('dog');check(bag.has('Crowbar')&&journal.pinned(progress()).includes('vase'),'crowbar')
  use('vase');check(bag.has('Pantry key'),'pantry key')
  use('hatch');check(mode==='puzzle','hatch grid')
  for(let m=0;m<512;m++){
@@ -121,6 +136,18 @@ window.test=()=>{
  use('ladder');for(let j=0;j<120&&motion;j++)tick(.05);check(onRoof,'on roof')
  p=pt(9,14);tick(.01);click(0);check(mode=='end','exit roof')
 
+ check($('record').querySelectorAll('.found').length===4,'four unique endings')
+ mode='play';reset()
+ keys={KeyW:true,ShiftRight:true};tick(.05)
+ check($('info').textContent.includes('Running'),'right Shift')
+ sneak=true;tick(.05);check($('info').textContent.includes('Sneaking'),'sneak overrides sprint')
+ keys={};reset()
+ p=pt(3.48,1.53);sneak=true;tick(.01)
+ check(!near,'drawer cannot be used while facing wall')
+ approach(objects.find(o=>o.id==='drawer'));check(highlighted?.m===near.m,'drawer highlighted')
+ use('study');click(0);check(!studying&&!$('msg').textContent,'no stale study message')
+ reset();openPC();pcUnlocked=true;$('pcgate').click()
+ check($('msg').textContent.includes('need the key'),'key still needed')
  // Parent & Dog AI checks (Normal mode)
  level=1;mode='play';reset();parents.forEach(a=>a.wait=1000)
  parents[0].task='Cooking';parents[0].taskTimer=6
@@ -155,7 +182,7 @@ function finishMove(){
  reset();approach(o);let at={...p};press('KeyE');check(!motion,'keyboard disabled')
  click(0);let heights=finishMove()
  check(hidden&&hidingSpot==o&&heights.at(-1)<(o.closet?1.5:.31),'enter hide')
- click(0);finishMove();check(!hidden&&dist(p,at)<.01&&free(p),'exit hide')
+ click(0);finishMove();check(!hidden&&dist(p,at)<.01&&free(p),'exit hide');check(!contextMessage,'cover message cleared')
  }
  reset();hidden=true;let visits=[new Set(),new Set()]
  for(let i=0;i<3400;i++){slide(.05);parents.forEach((a,j)=>{parent(a,.05);visits[j].add(room(a));check(!blocked(a,.18),'clip')})}
@@ -177,6 +204,25 @@ function finishMove(){
  reset();distract(dad,center(1),'Phone');time+=9;distract(dad,center(1),'Phone');check(dad.reason==='Homework','repeat text')
  reset();openPC();pcUnlocked=true;$('sleep').click();check(pcAsleep&&!pcUnlocked&&mode==='play','sleep')
  openPC();check(!pcAsleep,'wake');Object.assign(mom,p);tick(.03);check(chore&&mode==='play'&&$('pc').hidden,'caught while gaming')
+ // A catch before the beep returns exactly one raw item. A catch after
+ // the beep leaves one warm pickup. Neither state creates a fridge refill.
+ for(const elapsed of [0,1.5,3.95,4.1]){
+  reset();level=0;mode='play'
+  use('fridge');use('fridge');use('fridge');use('microwave')
+  for(let t=0;t<elapsed-.00001;t+=.05)tick(.05)
+  level=1;Object.assign(mom,p);parent(mom,.01)
+  check(chore&&!meatMesh.visible&&!microwaveTimer,'caught with cycle at '+elapsed)
+  check(bag.has('Frozen meat')===(elapsed<4)&&microwaveDone===(elapsed>=4),'meat conserved at '+elapsed)
+  finishChore();studying=false;level=0
+  if(elapsed<4){use('microwave');for(let j=0;j<84;j++)tick(.05)}
+  use('microwave')
+  check(bag.has('Warm meat')&&!bag.has('Frozen meat')&&!microwaveDone,'recovery at '+elapsed)
+ }
+ level=1;reset();studying=true;fridgeOpen=true
+ for(let i=0;i<4;i++)tick(.05)
+ check(fridgeOpen&&mom.reason==='Fridge','Mom warns before closing')
+ for(let i=0;i<120&&fridgeOpen;i++)tick(.05)
+ check(!fridgeOpen,'Mom reaches the fridge')
  reset();const pool=new Map()
  for(let i=0;i<64;i++){
   level=i%2+1
@@ -267,6 +313,8 @@ function finishMove(){
  mode='play'
  keys={};reset();return [objects.length,doors.length,'passed']
 }`},bundle:true,write:false}).outputFiles[0].text
+// The quick path steps the simulation directly, without a concurrent rendering loop.
+if(process.env.QUICK)await page.evaluate(()=>{window.requestAnimationFrame=()=>0})
 await page.addScriptTag({content:code})
 if(!process.env.QUICK){
 await page.click('#start')
