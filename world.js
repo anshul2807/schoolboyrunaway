@@ -3,13 +3,11 @@ import * as T from 'three'
 export const names=['Andrey’s room','Parents’ room','Living room','Kitchen','Bathroom','Pantry','Central hall','Backyard','Front yard','West yard','Driveway','Roof']
 export const centers=[[4,2.6],[5,8.5],[5.7,12.5],[13,2.5],[14,8.5],[13,13],[9,7.5],[9,-2.5],[9,18],[-3,7],[21,7]]
 export const room=({x,z})=>z<0?7:z>15?8:x<0?9:x>18?10:x<7.5?(z<5?0:z<10?1:2):x>10.5?(z<6?3:z<10.5?4:5):6
-export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall,walls,add,makeDoor,doors,objects,lights,bulbs,chest,plant,shadow}){
+export function world({s,shape,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall,walls,add,makeDoor,doors,objects,lights,bulbs,chest,plant,shadow}){
  const cream=0xfff3dc,slate=0x556575,steel=0xb8c3c9,sage=0x85a884,blue=0x769fc2
  const block=(x,z,w,d,low=true)=>walls.push({x,z,w:w/2,d:d/2,low})
  const cylinder=new T.CylinderGeometry(1,1,1,18)
- function round(c,x,y,z,r,h){
- let m=new T.Mesh(cylinder,typeof c=='number'?new T.MeshStandardMaterial({color:c}):c);m.position.set(x,y,z);m.scale.set(r,h,r);s.add(m);return m
- }
+ const round=(c,x,y,z,r,h)=>shape(cylinder,c,x,y,z,r,h,r)
  const rooms=[[0,0,7.5,5,0x869fbb],[0,5,7.5,5,0xcda29d],[0,10,7.5,5,0xd9b782],[10.5,0,7.5,6,0xe1c698],[10.5,6,7.5,4.5,0x96c2cc],[10.5,10.5,7.5,4.5,0x888979],[7.5,0,3,15,0xe1bd87]]
  rooms.forEach(([x,z,w,d,c],i)=>{
  let u=x+w/2,v=z+d/2
@@ -51,6 +49,8 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(cream,u,1.85,v,a?.24:.085,1.69,a?.085:.24)
  }
  for(let [y,h] of [[.51,1.02],[2.94,.52]])box(c,x,y,z,a?.16:2.4,h,a?2.4:.16)
+ box(0x81523d,x,.52,z,a?.177:2.4,1,a?2.4:.177)
+ for(let y of [.09,1,3.1])box(linen,x,y,z,a?.19:2.4,y==1?.055:.15,a?2.4:.19)
  for(let y of [1.035,2.68])box(cream,x,y,z,a?.38:2.55,.1,a?2.55:.38)
  block(x,z,a?.16:2.4,a?2.4:.16)
  let g=slide?sash:s
@@ -83,7 +83,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(cream,9,3.25,7.5,18,.1,15);box(0x804638,9,3.39,7.5,18.48,.2,15.48)
  for(let j=0;j<76;j++)box(0x9c4d39,9,3.508,j*.2,18.42,.035,.045)
  // Curtain mounts sit just above the lintels.
- for(const [x,z,along] of [[3.75,.23,false],[.23,7.5,true],[3.75,14.76,false],[17.73,3,true]]){
+ for(const [x,z,along] of [[3.75,.265,false],[.265,7.5,true],[3.75,14.735,false],[17.735,3,true]]){
   box(0x594737,x,2.87,z,along?.04:3.21,.041,along?3.21:.04)
   for(const k of [-1,1])ball(gold,x+(along?0:k*1.62),2.87,z+(along?k*1.62:0),.052,.052,.052)
  }
@@ -115,7 +115,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  for(let k of [-1,1])for(let j of [-1,1])box(wood,x+k*(w/2-.09),.214,z+j*(d/2-.09),.13,.428,.13)
  box(cream,x,.62,z,w,.2,d)
  let side=w>d
- box(blue,x+(side?.28:0),.76,z+(side?0:.28),w-(side?.56:0),.18,d-(side?0:.56)).userData.finish="bedding"
+ box(blue,x+(side?.28:0),.765,z+(side?0:.28),w-(side?.54:.024),.15,d-(side?.024:.54)).userData.finish="bedding"
  if(side)ball(linen,x-w/2+.38,.82,z,.34,.13,.6)
  else for(let k of [-1,1])ball(linen,x+.54*k,.83,z-.97,.49,.14,.31)
  }
@@ -185,7 +185,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  for(let a of [-1,1])for(let b of [-1,1])box(wood,x+a*(w/2-.1),h/2,z+b*(d/2-.1),.11,h,.11)
  }
  table(3.64,12.22,1.74,.87,.58)
- round(cream,3.15,.72,12.22,.095,.18);const mugLiquid=round(0x52301b,3.15,.79,12.22,.082,.05);add('mug',"Dad's mug",3.15,12.22,.95)
+ round(cream,3.15,.72,12.22,.095,.18);const mugLiquid=round(new T.MeshStandardMaterial({color:0x52301b}),3.15,.79,12.22,.082,.05);add('mug',"Dad's mug",3.15,12.22,.95)
  box(red,4.05,.74,12.22,.54,.22,.32);box(steel,4.05,.86,12.22,.56,.04,.34)
  for(let j=0;j<4;j++)box([red,teal,gold,cream][j],3.87+j*.12,.76,12.39,.08,.07,.03)
  add('toolbox','Unlock toolbox',4.05,12.22,.98)
@@ -348,8 +348,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
   const a=i*2.399,x=9+29*Math.cos(a),z=8+29*Math.sin(a),h=3.1+(i%3)*.68
   const stucco=[0xd8c6a5,0xece7dc,0xc7c4a4][i%3]
   box(stucco,x,h/2,z,6,h,6)
-  const gable=new T.Mesh(gableGeometry,new T.MeshStandardMaterial({color:stucco}))
-  gable.position.set(x,h-.02,z-3);s.add(gable)
+  shape(gableGeometry,stucco,x,h-.02,z-3,1,1,1)
   for(const k of [-1,1]){
    box(0x9b4e37,x+1.57*k,h+.69,z,3.55,.19,6.55,s,-k*.41)
    for(let j=-1;j<=1;j++){
@@ -366,7 +365,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  for(let i=0;i<10;i++){
  let x=i<5?1.1+i*.78:11.8+(i-5)*.78
  ball(0x435f2c,x,.23,15.56,.49,.28,.36)
- for(let j=0;j<4;j++)ball(j%2?0xffb852:0xf3ac93,x+Math.sin(i+j)*.44,.62+.09*Math.sin(i*3+j),15.68+.14*Math.cos(j),.065,.057,.061)
+ for(let j=0;j<4;j++)ball(j%2?0xffb852:0xf3ac93,x+Math.sin(i+j)*.33,.34+.09*Math.abs(Math.sin(i*3+j)),15.58+.15*Math.cos(j),.065,.057,.061)
  }
  block(-2,-2.5,1.94,1.75,false);box(oak,-2,.72,-2.5,1.94,1.44,1.75);box(ink,-2,.46,-1.61,.78,.98,.04);ball(ink,-2,.94,-1.61,.39,.37,.03)
  for(let k of [-1,1])box(red,-2+k*.56,1.63,-2.5,1.37,.15,2.06,s,-k*.47)
@@ -392,6 +391,13 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  // Rounded panels retain the original collision envelope and trunk target.
  const carPaint=new T.MeshStandardMaterial({color:0x687583,roughness:.27,metalness:.72})
  const windshield=new T.MeshStandardMaterial({color:0x192731,roughness:.16,metalness:.5})
+ const tailMat=new T.MeshStandardMaterial({color:0x951f11,roughness:.21,emissive:0x470500})
+ const headMat=new T.MeshStandardMaterial({color:0xdbe4ed,roughness:.15})
+ const wheelParts=[[0x16171c,.435,.24,0],[0xb4b8bd,.29,.04,.124],[0x424850,.245,.02,.146],[0xc7cbd1,.095,.03,.16]].map(([color,radius,width,offset])=>({
+  geo:new T.CylinderGeometry(radius,radius,width,32),
+  mat:new T.MeshStandardMaterial({color,metalness:radius<.4?.71:0,roughness:radius<.4?.37:.91}),
+  offset
+ }))
  function panel(mat,x,y,z,w,h,d,radius,angle=0){
   const panel=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,radius),mat)
   panel.position.set(20.15+x,y,16.54+z);panel.rotation.x=angle;s.add(panel)
@@ -408,8 +414,8 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
   panel(carPaint,k*1.12,1.23,.83,.32,.16,.22,.07)
   for(let h of [-1,1]){
    const x=20.15+k*1.14,z=16.54+h*1.39
-   for(const [color,radius,width,offset] of [[0x16171c,.435,.24,0],[0xb4b8bd,.29,.04,.124],[0x424850,.245,.02,.146],[0xc7cbd1,.095,.03,.16]]){
-    const wheel=new T.Mesh(new T.CylinderGeometry(radius,radius,width,32),new T.MeshStandardMaterial({color,metalness:radius<.4?.71:0,roughness:radius<.4?.37:.91}))
+   for(const {geo,mat,offset} of wheelParts){
+    const wheel=new T.Mesh(geo,mat)
     wheel.rotation.z=Math.PI/2;wheel.position.set(x+k*offset,.437,z);s.add(wheel)
    }
    for(let i=0;i<6;i++)box(steel,x+k*.162,.437,z,.011,.505,.042).rotation.x=i*Math.PI/6
@@ -419,9 +425,9 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
    panel(carPaint,k*.994,1.32,h*1.27,.088,.88,.114,.038,-h*.85)
    if(k===1)panel(carPaint,0,.485,h*2.21,2.26,.24,.2,.086)
   }
-  panel(new T.MeshStandardMaterial({color:0x951f11,roughness:.21,emissive:0x470500}),k*.78,.856,-2.2,.642,.218,.11,.045)
+  panel(tailMat,k*.78,.856,-2.2,.642,.218,.11,.045)
   box(cream,20.15+k*.78,.846,14.274,.44,.037,.016)
-  panel(new T.MeshStandardMaterial({color:0xdbe4ed,roughness:.15}),k*.78,.856,2.2,.627,.209,.105,.044)
+  panel(headMat,k*.78,.856,2.2,.627,.209,.105,.044)
  }
  box(ink,20.15,.73,14.29,.69,.214,.052);box(linen,20.15,.73,14.25,.61,.154,.025)
  box(steel,20.15,.974,14.28,.28,.037,.06)

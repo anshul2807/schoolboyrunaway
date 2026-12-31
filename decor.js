@@ -9,13 +9,29 @@ const cloth=tex(256,256,c=>{
  c.fillStyle='#fdf6ec';c.fillRect(0,0,256,256);c.fillStyle='#53263730'
  for(let i=0;i<256;i+=3){c.fillRect(i,0,1,256);c.fillRect(0,i,256,1)}
 })
-export const finish=staticMaterials
 const shade=tex(128,128,c=>{
  let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#100718c0');g.addColorStop(1,'#10071800');c.fillStyle=g;c.fillRect(0,0,128,128)
 })
-export function shadow(s,x,z,w,d){
- let m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}))
- m.rotation.x=-Math.PI/2;m.position.set(x,.038,z);s.add(m)
+const staticShadows=[]
+const unitShadowGeo=new T.PlaneGeometry(1,1)
+const shadowMat=new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false})
+export const finish=(scene,batch)=>{
+ staticMaterials(scene,batch)
+ if(staticShadows.length){
+  const mesh=new T.InstancedMesh(unitShadowGeo,shadowMat,staticShadows.length)
+  const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
+  const pos=new T.Vector3(),scl=new T.Vector3(),mat=new T.Matrix4()
+  staticShadows.forEach(({x,z,w,d},i)=>{
+   pos.set(x,.038,z);scl.set(w,d,1);mat.compose(pos,q,scl);mesh.setMatrixAt(i,mat)
+  })
+  staticShadows.length=0
+  scene.add(mesh)
+ }
+}
+export function shadow(p,x,z,w,d){
+ if(p.isScene){staticShadows.push({x,z,w,d});return}
+ let m=new T.Mesh(unitShadowGeo,shadowMat)
+ m.rotation.x=-Math.PI/2;m.scale.set(w,d,1);m.position.set(x,.038,z);p.add(m)
 }
 export const sky=new T.MeshBasicMaterial({map:tex(768,512,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#121945');g.addColorStop(.55,'#855688');g.addColorStop(.86,'#ff9e55');c.fillStyle=g;c.fillRect(0,0,w,h)

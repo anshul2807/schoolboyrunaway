@@ -102,7 +102,7 @@ function slide(dt){
  d.g.position.set(d.x+(1-d.a)*n,0,d.z+d.a*n)
  }
 }
-const {monitor,lamp,display,sash,rooms,magnetMeshes,updateCalendar,updateNote,mugLiquid,microwaveGlow,gateLatch,fridgeDoor,meatMesh,deskDrawer,deskCluePaper,nightDrawer}=world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall,walls,add,makeDoor,doors,objects,lights,bulbs,chest,plant,shadow})
+const {monitor,lamp,display,sash,rooms,magnetMeshes,updateCalendar,updateNote,mugLiquid,microwaveGlow,gateLatch,fridgeDoor,meatMesh,deskDrawer,deskCluePaper,nightDrawer}=world({s,shape,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall,walls,add,makeDoor,doors,objects,lights,bulbs,chest,plant,shadow})
 const pantry=doors.find(d=>d.x==10.5&&d.z==12.5)
 for(let b of walls)shadow(s,b.x,b.z,b.w*3+.5,b.d*3+.5)
 finish(s,batch)
@@ -779,8 +779,8 @@ function interact(button){
  case 'door':
   if(o.door==pantry&&!bag.has('Pantry key'))return say('Locked • check the vase in the parents’ room')
   if(o.door.chained){
-   if(room(p)<=6)return say('Chained shut by Dad — sneak out the kitchen window!')
-   o.door.chained=false;say('Unlatched exterior door from outside')
+   if(room(p)<=6&&!o.door.open)return say('Chained shut by Dad — sneak out the kitchen window!')
+   if(room(p)>6){o.door.chained=false;say('Unlatched exterior door from outside')}
   }
   if(o.door==pantry&&o.door.locked){o.door.locked=false;toggle(o.door,true);for(let a of parents)if(a.lockedIn>0){a.lockedIn=0;a.reason=''}return say('Unlocked pantry door')}
   if(o.door.open&&[p,...parents].some(a=>overlap(o.door,a,.35)))return say('Step clear of the doorway')
@@ -1134,10 +1134,13 @@ function tick(dt){
  if(climb.t>=1)climb=null
  }
  if(kettle>0&&(kettle-=dt)<=0){noise(pt(11.8,1.65),14);beep(1160,.9);say('Kettle whistling in the kitchen')}
- if(microwaveTimer>0&&(microwaveTimer-=dt)<=0){
-  microwaveTimer=0;microwaveDone=true;microwaveGlow.color.setHex(0x66ff99)
-  objects.find(o=>o.id=='microwave').label='Take warm meat'
-  noise(pt(15.5,1.5),10);beep(1040,.4);say('Microwave beeped! Take the Warm meat')
+ if(microwaveTimer>0){
+  microwaveGlow.color.setHex(power?0xffa64d:0x202433)
+  if(power&&(microwaveTimer-=dt)<=0){
+   microwaveTimer=0;microwaveDone=true;microwaveGlow.color.setHex(0x66ff99)
+   objects.find(o=>o.id=='microwave').label='Take warm meat'
+   noise(pt(15.5,1.5),10);beep(1040,.4);say('Microwave beeped! Take the Warm meat')
+  }
  }
  dogBarkCD=Math.max(0,dogBarkCD-dt)
  if(dogFed){
@@ -1213,21 +1216,32 @@ function tick(dt){
  }
  if(chore)choreHUD()
  $('hud').classList.toggle('concealed',hidden)
+ const activeRoom=onRoof?-1:room(p)
+ if(activeRoom!==lastMapRoom||mobile!==lastMapMobile)drawMapBg(activeRoom)
  let m=$('map').getContext('2d')
- m.fillStyle='#101b2c';m.fillRect(0,0,300,300)
+ m.drawImage(mapBg,0,0)
  m.save();m.translate(69,79);m.scale(9,9)
- m.fillStyle='#476246';m.fillRect(-6,-5,30,26)
- m.fillStyle='#838786';m.fillRect(18,12,4,9)
- rooms.forEach(([x,z,w,d],i)=>{m.fillStyle=room(p)==i&&!onRoof?'#856247':'#31445e';m.fillRect(x,z,w,d)})
- m.fillStyle='#131d2f';for(let b of walls)m.fillRect(b.x-b.w,b.z-b.d,b.w*2+.055,b.d*2+.055)
  for(let d of doors){m.fillStyle=d.open?'#97d7ac':'#f4a76f';m.fillRect(d.x-(d.a?.13:.8),d.z-(d.a?.8:.13),d.a?.26:1.6,d.a?1.6:.26)}
  m.fillStyle=windowOpen?'#92ffbf':'#78d6fc';m.fillRect(13,-.16,2.5,.32)
- m.textAlign='center';m.font='1px system-ui';m.fillStyle='white'
- for(let [x,z,label] of [[3.8,2.66,'Andrey'],[3.8,9.23,'Parents'],[4,11.99,'Living'],[14,2.91,'Kitchen'],[14,8.74,'Bath'],[13.7,13.39,'Pantry'],[9,7.5,'Hall'],[9,-2.8,'Backyard'],[9,18.55,'Front yard'],[20,19.85,'Car'],[-2,-3.7,'Doghouse'],[16,-2.5,'Ladder'],[20,3.5,'Stairs']])m.fillText(label,x,z)
  for(let o of objects)if(o.m.visible&&!o.door&&o.id!='light'){m.fillStyle='#'+o.m.material.color.getHexString();m.fillRect(o.x-.27,o.z-.27,.54,.54)}
  if(chore?.target){m.fillStyle='#ffc15e';m.beginPath();m.arc(chore.target.x,chore.target.z,.82,0,2*pi);m.fill()}
  for(let n of [...parents,p]){m.save();m.translate(n.x,n.z);m.rotate(n==p?yaw:pi-n.angle);m.fillStyle=n==p?'white':n.name=='Mom'?'#ff86ad':'#6ebaff';m.beginPath();m.moveTo(0,-.93);m.lineTo(.54,.61);m.lineTo(-.54,.61);m.fill();m.restore()}
- m.restore();m.fillStyle='#ffdf9c';m.font='bold 11px system-ui';m.textAlign='center';m.fillText(mobile?'N  ↑      •      TAP TO RESIZE':'N  ↑      •      M   TOGGLE MAP',150,21);m.fillText('GATE',150,284)
+ m.restore()
+}
+let mapBg=null,lastMapRoom=-2,lastMapMobile=null,lastBulbMask=-1
+function drawMapBg(activeRoom){
+ if(!mapBg){mapBg=document.createElement('canvas');mapBg.width=mapBg.height=300}
+ const c=mapBg.getContext('2d')
+ c.fillStyle='#101b2c';c.fillRect(0,0,300,300)
+ c.save();c.translate(69,79);c.scale(9,9)
+ c.fillStyle='#476246';c.fillRect(-6,-5,30,26)
+ c.fillStyle='#838786';c.fillRect(18,12,4,9)
+ rooms.forEach(([x,z,w,d],i)=>{c.fillStyle=activeRoom===i?'#856247':'#31445e';c.fillRect(x,z,w,d)})
+ c.fillStyle='#131d2f';for(let b of walls)c.fillRect(b.x-b.w,b.z-b.d,b.w*2+.055,b.d*2+.055)
+ c.textAlign='center';c.font='1px system-ui';c.fillStyle='white'
+ for(let [x,z,label] of [[3.8,2.66,'Andrey'],[3.8,9.23,'Parents'],[4,11.99,'Living'],[14,2.91,'Kitchen'],[14,8.74,'Bath'],[13.7,13.39,'Pantry'],[9,7.5,'Hall'],[9,-2.8,'Backyard'],[9,18.55,'Front yard'],[20,19.85,'Car'],[-2,-3.7,'Doghouse'],[16,-2.5,'Ladder'],[20,3.5,'Stairs']])c.fillText(label,x,z)
+ c.restore();c.fillStyle='#ffdf9c';c.font='bold 11px system-ui';c.textAlign='center';c.fillText(mobile?'N  ↑      •      TAP TO RESIZE':'N  ↑      •      M   TOGGLE MAP',150,21);c.fillText('GATE',150,284)
+ lastMapRoom=activeRoom;lastMapMobile=mobile
 }
 let last=performance.now()
 function frame(t){
@@ -1248,7 +1262,13 @@ function frame(t){
  }
  for(let o of objects){o.m.rotation.y=t*.002;if(o.id=='hide')o.m.visible=o!==hidingSpot}
  monitor.visible=power&&!pcAsleep
- lamp.intensity=power&&lights[0].intensity?2:0;lights.forEach((l,i)=>{l.visible=power;bulbs[i].material.color.set(power&&l.intensity?0xffecbf:0x544044).multiplyScalar(power&&l.intensity?2.8:1)});last=t;updateLight(cam,power);living(t);drawView(t);requestAnimationFrame(frame)
+ lamp.intensity=power&&lights[0].intensity?2:0
+ let bulbMask=0;for(let i=0;i<lights.length;i++)if(power&&lights[i].intensity)bulbMask|=1<<i
+ if(bulbMask!==lastBulbMask){
+  lastBulbMask=bulbMask
+  lights.forEach((l,i)=>{const on=(bulbMask&(1<<i))!==0;l.visible=power;bulbs[i].material.color.set(on?0xffecbf:0x544044).multiplyScalar(on?2.8:1)})
+ }
+ last=t;updateLight(cam,power);living(t);drawView(t);requestAnimationFrame(frame)
 }
 if(r)requestAnimationFrame(frame)
 // Track the two thumbs independently, including touches that leave the pad.

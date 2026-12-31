@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Separate random stream keeps vegetation independent of item and AI randomization.
 export function surroundings(scene,mobile){
@@ -12,7 +13,7 @@ export function surroundings(scene,mobile){
    shader.vertexShader='uniform float seasonTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+code)
   }
  }
- const data=[],rgb=[],stems=[],stemColors=[],twigs=[]
+ const data=[],rgb=[],stems=[],stemColors=[],twigs=[],branchGeos=[]
  function vertex(p,c,list=data,colors=rgb){
   list.push(...p);colors.push(c.r,c.g,c.b)
  }
@@ -25,11 +26,15 @@ export function surroundings(scene,mobile){
   for(const v of [a,b,c,c,d,a])vertex(v,col)
  }
  const bark=new T.MeshStandardMaterial({color:0x685040,roughness:1})
+ const upVec=new T.Vector3(0,1,0),quatTmp=new T.Quaternion(),posTmp=new T.Vector3(),sclTmp=new T.Vector3(1,1,1),matTmp=new T.Matrix4()
  function branch(a,b,r){
   const dir=b.clone().sub(a)
-  const stem=new T.Mesh(new T.CylinderGeometry(r*.4,r,dir.length(),6),bark)
-  stem.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
-  stem.position.lerpVectors(a,b,.5);scene.add(stem);stem.castShadow=stem.receiveShadow=true
+  const g=new T.CylinderGeometry(r*.4,r,dir.length(),6)
+  quatTmp.setFromUnitVectors(upVec,dir.normalize())
+  posTmp.lerpVectors(a,b,.5)
+  matTmp.compose(posTmp,quatTmp,sclTmp)
+  g.applyMatrix4(matTmp)
+  branchGeos.push(g)
  }
  function cluster(cx,cy,cz,w,h,count,size){
   for(let i=0;i<count;i++){
@@ -50,6 +55,13 @@ export function surroundings(scene,mobile){
    branch(new T.Vector3(x,h*(.31+.046*j),z),end,h*.015)
    cluster(end.x,end.y,end.z,h*.187,h*.175,(mobile?80:157)*(far?.72:1),h*(mobile?.065:.054))
   }
+ }
+ if(branchGeos.length){
+  const mergedBranches=mergeGeometries(branchGeos,false)
+  branchGeos.forEach(g=>g.dispose())
+  const trunkMesh=new T.Mesh(mergedBranches,bark)
+  trunkMesh.castShadow=trunkMesh.receiveShadow=true
+  scene.add(trunkMesh)
  }
  for(const [x,z] of [[-1.1,19.3],[5.3,16],[12,16.2],[-4,-3]])cluster(x,.57,z,.85,.6,mobile?260:540,.195)
  for(let i=0;i<10;i++)cluster(i<5?1.1+i*.78:11.8+(i-5)*.78,.32,15.56,.58,.39,mobile?110:226,.137)
@@ -90,9 +102,9 @@ export function surroundings(scene,mobile){
  const cloth=new T.MeshStandardMaterial({color:0x96b2b8,roughness:1,side:T.DoubleSide})
  breeze(cloth,'curtains',`
   float edge=1.-uv.y;
-  transformed.z+=.034*sin(uv.x*29.)+edge*edge*.049*sin(uv.x*4.+seasonTime*.96);
-  transformed.x+=edge*.023*sin(uv.y*3.+seasonTime);`)
- for(let [x,z,angle] of [[3.75,.23,0],[.23,7.5,Math.PI/2],[3.75,14.76,Math.PI],[17.73,3,-Math.PI/2]]){
+  transformed.z+=.022*sin(uv.x*29.)+edge*edge*.032*sin(uv.x*4.+seasonTime*.96);
+  transformed.x+=edge*.02*sin(uv.y*3.+seasonTime);`)
+ for(let [x,z,angle] of [[3.75,.265,0],[.265,7.5,Math.PI/2],[3.75,14.735,Math.PI],[17.735,3,-Math.PI/2]]){
   for(let side of [-1,1]){
    const drape=new T.Mesh(new T.PlaneGeometry(.55,2.44,44,10),cloth)
    drape.position.set(x+side*1.26*Math.cos(angle),1.64,z-side*1.26*Math.sin(angle))

@@ -310,7 +310,22 @@ function finishMove(){
  check(!chore&&studying,'20 sit-ups')
  reset();attempts=1;Object.assign(dad,p);tick(.05)
  check(mode==='end'&&!chore,'no final chore')
- mode='play'
+ mode='play';reset();level=0
+ // Open chained front door can be closed cleanly from inside without stale chained message.
+ const frontDoor=doors.find(d=>d.z===15)
+ toggle(frontDoor,true,true);slide(.6);p=pt(9,13.9);yaw=Math.atan2(frontDoor.x-p.x,p.z-frontDoor.z);tick(.01)
+ click(0);slide(.6);check(!frontDoor.open,'close open chained front door')
+ // Microwave pauses if house power is cut mid-cycle and resumes once power returns.
+ bag.add('Frozen meat');use('microwave');check(microwaveTimer>0,'microwave active')
+ power=false;for(let i=0;i<100;i++)tick(.05);check(microwaveTimer>0&&!microwaveDone,'microwave paused without power')
+ power=true;for(let i=0;i<100;i++)tick(.05);check(microwaveDone&&microwaveTimer===0,'microwave resumes when power restored')
+ // Parents cannot see through walls or closed doors.
+ level=1;reset();p=pt(3.75,2.5);Object.assign(mom,pt(3.75,7.5));mom.angle=pi;sense(mom,.05);check(!mom.alert,'wall blocks sight')
+ p=pt(6.5,3.5);Object.assign(dad,pt(8.5,3.5));dad.angle=-pi/2;sense(dad,.05);check(!dad.alert,'closed door blocks sight')
+ // All three punishments can be assigned randomly.
+ const choreKinds=new Set()
+ for(let i=0;i<36&&choreKinds.size<3;i++){beginChore('Mom');choreKinds.add(chore.kind);clearChore()}
+ check(choreKinds.size===3,'all three punishments '+[...choreKinds])
  keys={};reset();return [objects.length,doors.length,'passed']
 }`},bundle:true,write:false}).outputFiles[0].text
 // The quick path steps the simulation directly, without a concurrent rendering loop.
