@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 export const names=['Andrey’s room','Parents’ room','Living room','Kitchen','Bathroom','Pantry','Central hall','Backyard','Front yard','West yard','Driveway','Roof']
 export const centers=[[4,2.6],[5,8.5],[5.7,12.5],[13,2.5],[14,8.5],[13,13],[9,7.5],[9,-2.5],[9,18],[-3,7],[21,7]]
@@ -61,7 +62,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(gold,x,1.19,z,.31,.05,.122,g)
  add('window','Open kitchen window',x,z,1.57)
  }
- if(!a&&z==0&&!slide)for(let k of [-1,1])for(let j=0;j<5;j++)box(j%2?blue:slate,x+k*(1.04+j*.093),1.86,.17,.11,1.99,.12)
+
  }
  for(let [x,z,w,a,i] of [[3.75,0,7.5,0,0],[14.25,0,7.5,0,3],[3.75,15,7.5,0,2],[14.25,15,7.5,0,5],[0,2.5,5,1,0],[0,7.5,5,1,1],[0,12.5,5,1,2],[18,3,6,1,3],[18,8.25,4.5,1,4]])facade(x,z,w,a,rooms[i][4],i==3&&z==0)
  wall(18,12.75,.16,4.5,slate)
@@ -70,7 +71,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(linen,9,3.09,z,18.38,.19,.148)
  for(let x of [0,7.5,10.5,18])box(linen,x,1.55,z,.2,3.1,.144)
  for(let x of [3.75,14.25]){
- box(wood,x,.52,z,2.41,.99,.042)
+ box(0xe8e1d5,x,.52,z,2.41,.99,.042).userData.finish="siding"
  box(linen,x,1.012,z,2.65,.113,.142)
  }
  for(let x of [7.89,10.11]){
@@ -81,6 +82,11 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  for(let x of [-.14,18.14])box(linen,x,3.09,7.5,.155,.19,15.39)
  box(cream,9,3.25,7.5,18,.1,15);box(0x804638,9,3.39,7.5,18.48,.2,15.48)
  for(let j=0;j<76;j++)box(0x9c4d39,9,3.508,j*.2,18.42,.035,.045)
+ // Curtain mounts sit just above the lintels.
+ for(const [x,z,along] of [[3.75,.23,false],[.23,7.5,true],[3.75,14.76,false],[17.73,3,true]]){
+  box(0x594737,x,2.87,z,along?.04:3.21,.041,along?3.21:.04)
+  for(const k of [-1,1])ball(gold,x+(along?0:k*1.62),2.87,z+(along?k*1.62:0),.052,.052,.052)
+ }
  // Both bedrooms
  function wardrobe(x,z){
  block(x,z,1.6,.86,false)
@@ -109,7 +115,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  for(let k of [-1,1])for(let j of [-1,1])box(wood,x+k*(w/2-.09),.214,z+j*(d/2-.09),.13,.428,.13)
  box(cream,x,.62,z,w,.2,d)
  let side=w>d
- box(blue,x+(side?.28:0),.76,z+(side?0:.28),w-(side?.56:0),.18,d-(side?0:.56))
+ box(blue,x+(side?.28:0),.76,z+(side?0:.28),w-(side?.56:0),.18,d-(side?0:.56)).userData.finish="bedding"
  if(side)ball(linen,x-w/2+.38,.82,z,.34,.13,.6)
  else for(let k of [-1,1])ball(linen,x+.54*k,.83,z-.97,.49,.14,.31)
  }
@@ -136,7 +142,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  add('study','Sit down to study',1.78,1.29,1.32)
  add('pc','Use computer',1.05,1.23,1.72)
  add('timer','Set desk alarm',.45,1.23,1.45)
- chest(4.72,5.65);ball(blue,4.72,1.32,5.65,.21,.31,.21);round(steel,4.72,1.64,5.65,.107,.19)
+ chest(4.72,5.65);ball(0x668398,4.72,1.32,5.65,.21,.31,.21);round(steel,4.72,1.64,5.65,.107,.19)
  add('vase','Search vase',4.72,6.16,1.92)
  // Hollow nightstand drawer with sticky note clue in Parents' room
  block(.75,5.55,.72,.62);box(wood,.75,.18,5.55,.72,.36,.62);box(oak,.75,.64,5.55,.78,.05,.68)
@@ -160,7 +166,19 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  block(1.5,10.45,.78,.54);box(wood,1.5,.31,10.45,.78,.62,.54);box(oak,1.5,.63,10.45,.82,.06,.58);box(gold,1.5,.45,10.73,.14,.14,.04)
  add('kit','Unlock rope box',1.5,10.82,.95)
  for(let [x,z,w,d] of [[.87,12.9,1.22,2.86],[3.57,14.22,3.44,1.08]]){
- block(x,z,w,d);box(red,x,.46,z,w,.68,d);box(0xac4e37,x-(w<d?.46:0),.98,z+(w>d?.4:0),w<d?.29:w,.75,w<d?d:.29)
+ block(x,z,w,d)
+ const upholstery=new T.MeshStandardMaterial({color:0x90483b,roughness:.92})
+ const horizontal=w>d
+ function pad(dx,y,dz,w,h,d){
+  const m=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,.095),upholstery)
+  m.position.set(x+dx,y,z+dz);s.add(m)
+ }
+ pad(0,.34,0,w,.42,d)
+ for(let j=-1;j<=1;j++){
+  pad(horizontal?j*1.03:0,.66,horizontal?0:j*.87,horizontal?1.017:.99,.245,horizontal?.93:.857)
+  pad(horizontal?j*1.03:-.46,1,horizontal?.4:j*.87,horizontal?1.021:.3,.8,horizontal?.31:.858)
+ }
+ for(let j of [-1,1])pad(horizontal?j*(w/2-.095):0,.7,horizontal?0:j*(d/2-.095),horizontal?.19:w,.63,horizontal?d:.19)
  }
  function table(x,z,w,d,h){
  block(x,z,w,d);box(oak,x,h,z,w,.11,d)
@@ -197,14 +215,14 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  add('magnets','Check fridge magnets',17.25,1.42,1.86)
  const calCanvas=document.createElement('canvas');calCanvas.width=256;calCanvas.height=320
  const calTex=new T.CanvasTexture(calCanvas);calTex.colorSpace=T.SRGBColorSpace
- let calMesh=new T.Mesh(new T.PlaneGeometry(.76,.92),new T.MeshStandardMaterial({map:calTex}));calMesh.rotation.y=-Math.PI/2;calMesh.position.set(17.9,1.8,3);s.add(calMesh)
+ let calMesh=new T.Mesh(new T.PlaneGeometry(.76,.92),new T.MeshStandardMaterial({map:calTex}));calMesh.rotation.y=-Math.PI/2;calMesh.position.set(17.89,1.8,4.83);s.add(calMesh)
  function updateCalendar(code){
   let c=calCanvas.getContext('2d');c.fillStyle='#fff4db';c.fillRect(0,0,256,320);c.fillStyle='#b94c42';c.fillRect(0,0,256,78)
   c.fillStyle='white';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('ANNIVERSARY',128,48)
   c.fillStyle='#202543';c.font='bold 56px monospace';c.fillText(code.slice(0,2)+'/'+code.slice(2),128,176)
   c.font='20px system-ui';c.fillText('SAFE PIN',128,236);calTex.needsUpdate=true
  }
- add('calendar','Read calendar',17.65,3,1.75)
+ add('calendar','Read calendar',17.65,4.83,1.75)
  table(14.34,4.32,2.28,1.22,.87)
  for(let k of [-1,1]){
  round(cream,14.34+k*.62,.945,4.32,.225,.034)
@@ -218,7 +236,7 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(steel,13.92,1.86,6.16,1.15,1.23,.075);box(0xa1c9cf,13.92,1.86,6.21,1.04,1.12,.045)
  box(cream,15.1,1.82,6.2,.66,.74,.2);box(red,15.1,1.82,6.31,.22,.06,.02);box(red,15.1,1.82,6.31,.06,.22,.02)
  add('cabinet','Search medicine cabinet',15.1,6.42,1.78)
- block(16.34,6.9,2.42,1.35);box(cream,16.34,.42,6.9,2.42,.84,1.35);box(0x83bec6,16.34,.85,6.9,2.13,.031,1.07)
+ block(16.34,6.9,2.42,1.35);box(cream,16.34,.42,6.9,2.42,.84,1.35)
  round(steel,15.77,.037,9.31,.23,.04);for(let j=-2;j<=2;j++)box(ink,15.77+j*.07,.061,9.31,.032,.01,.27)
  add('drain','Inspect drain',15.77,9.31,.38)
  block(17.22,9.64,.8,1);ball(cream,17.22,.43,9.64,.41,.42,.5);box(cream,17.22,.84,10,.73,.83,.29)
@@ -231,19 +249,85 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(wood,16.15,.05,13,1.6,.075,1.67);box(ink,16.15,.1,13,1.35,.05,1.38);box(gold,16.16,.16,13.5,.34,.09,.085)
  add('hatch','Open trapdoor',16.15,13,.48,2)
  chest(12,14.33,-1);box(red,12,1.26,14.33,.79,.42,.34);add('radio','Play radio',12,13.86,1.58)
+ // Overlapping exterior clapboards. Leave all glass and door openings clear.
+ function siding(side,edge,length,windows,entrance){
+  for(let row=0;row<15;row++){
+   let y=.11+.204*row,begin=0
+   const spans=windows.filter(()=>row>=5&&row<=12).map(x=>[x-1.21,x+1.21])
+   if(entrance&&row<12)spans.push([8.17,9.83])
+   spans.push([length,length])
+   for(const [left,right] of spans.sort((a,b)=>a[0]-b[0])){
+    const w=left-begin,u=begin+w/2
+    if(w>0){
+     const strip=box(row%3===1?0xf5f0df:0xeeeae1,side?edge:u,y,side?u:edge,side?.041:w,.196,side?w:.041)
+     strip.userData.finish='siding'
+    }
+    begin=right
+   }
+  }
+ }
+ for(let z of [-.116,15.116])siding(false,z,18,[3.75,14.25],true)
+ siding(true,-.116,15,[2.5,7.5,12.5],false)
+ siding(true,18.116,15,[3,8.25],false)
+ // Ceramic wainscot, mirror frame, towel rail and wash supplies.
+ for(let j=0;j<6;j++)for(let i=0;i<29;i++){
+  const x=10.69+.25*i,y=.135+.25*j
+  box((i+j)%3?0x82a3bb:0x8aacc0,x,y,6.105,.242,.242,.038).userData.finish='porcelain'
+ }
+ for(const x of [13.32,14.52])box(steel,x,1.86,6.238,.03,1.26,.05)
+ for(let i=0;i<3;i++){
+  let x=11.92+i*.22,h=.22+.06*i
+  round([0x648eaa,0xd6efff,0x395f86][i],x,1.28+h/2,6.68,.074,h)
+  round(cream,x,1.31+h,6.68,.041,.055)
+ }
+ // Shelves, framed prints and school books above the desk.
+ for(let y of [2.11,2.53]){
+  box(oak,1.34,y,.27,2.24,.055,.36)
+  for(let x of [.4,2.27])box(wood,x,y-.093,.17,.059,.19,.17)
+  for(let k=0;k<11;k++){
+   let h=.21+.07*Math.sin(k*2.53+y),x=.38+k*.081
+   box([0x485f68,0xa56545,0x9c844d,0x395462,0x754746][k%5],x,y+.03+h/2,.25,.077,h,.19)
+   box(linen,x,y+.085,.349,.066,.016,.01)
+  }
+  for(let x of [1.57,2.02]){
+   box(wood,x,y+.19,.24,.31,.33,.034)
+   box(linen,x,y+.19,.263,.274,.298,.012)
+   box(0x728f98,x,y+.2,.276,.226,.215,.016)
+   ball(0xffcf75,x+.047,y+.247,.29,.033,.033,.008)
+   box(0x536657,x,y+.15,.293,.22,.08,.009)
+  }
+ }
+ // Reading lamps on the long hall wall, brass hardware and shades.
+ for(const z of [2,6,10,14]){
+  box(0x43312c,7.61,2.05,z,.065,.24,.14)
+  box(gold,7.72,2.05,z,.21,.033,.033)
+  round(glow,7.82,2.21,z,.094,.29)
+  round(gold,7.82,2.065,z,.099,.03)
+ }
+ // Domestic details at the dining table.
+ round(cream,14.34,1.04,4.32,.23,.2)
+ for(let i=0;i<6;i++)ball([0x9cbb58,0xc26334,0x719246][i%3],14.34+Math.sin(i*1.2)*.145,1.185,4.32+.143*Math.cos(i*1.2),.088,.084,.09)
+ for(let x of [13.72,14.96])for(let k of [-1,1]){
+  box(steel,x+k*.29,.95,4.32,.028,.014,.38)
+
+ }
+ // Timber shutters, eaves and rain gutters.
+ for(let z of [-.218,15.218]){
+  box(0x604736,9,3.19,z,18.54,.118,.144)
+  for(let x of [.13,17.87])box(0x948b82,x,1.6,z,.09,3.15,.092)
+ }
  // Garden, fence and driveway
  box(0x688749,9,-.103,8,94,.18,90)
  for(let i=0;i<15;i++)for(let j=0;j<4;j++)box([0xa9a99c,0xb9ad99,0x9c9c93][(j+i)%3],8.42+i*.91,.002,17.09+j*.5,.89,.03,.48)
  box(steel,9,.032,15.9,2.05,.065,1.71);box(wood,9,.08,15.72,1.47,.033,.71)
  box(slate,20,.002,16.4,4,.032,9.14)
- let sun=new T.DirectionalLight(0xffddac,1.25);sun.position.set(-7,12,5);s.add(sun)
  for(let i=0;i<=75;i++){
  for(let z of [-5,21]){
  let x=-6+i*.4
  if(z==21&&(Math.abs(x-9)<1.14||Math.abs(x-20)<1.88))continue
- box(oak,x,1,z,.382,2+.06*Math.sin(i*5),.15)
+ box(oak,x,1,z,.312,2+.06*Math.sin(i*5),.15)
  }
- if(i<=65)for(let x of [-6,24])box(oak,x,1,-5+i*.4,.15,2+.06*Math.sin(i*5),.382)
+ if(i<=65)for(let x of [-6,24])box(oak,x,1,-5+i*.4,.15,2+.06*Math.sin(i*5),.312)
  }
  for(let y of [.42,1.42]){
  box(wood,9,y,-4.9,30,.125,.135);box(wood,.9,y,20.9,13.8,.125,.135);box(wood,14.1,y,20.9,7.9,.125,.135)
@@ -257,32 +341,32 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(gold,9,3.7,14.52,.36,.42,.22)
  add('fence','Slip through loose fence',23.52,7.15,1.4,2)
  box(wood,23.79,1.12,7.15,.08,.25,1.33)
- for(let i=0;i<24;i++){
- let x=9+32*Math.cos(i*2.399),z=8+29*Math.sin(i*2.399),h=2.6+i%5
- box([slate,teal,wood][i%3],x,h/2,z,6,h,6)
- for(let j=-1;j<=1;j++)box(glow,x+j*1.63,h-.84,z+(z>8?-3.02:3.02),.77,.84,.08)
+ const roofEnd=new T.Shape()
+ roofEnd.moveTo(-3,0);roofEnd.lineTo(0,1.34);roofEnd.lineTo(3,0);roofEnd.closePath()
+ const gableGeometry=new T.ExtrudeGeometry(roofEnd,{depth:6,bevelEnabled:false})
+ for(let i=0;i<20;i++){
+  const a=i*2.399,x=9+29*Math.cos(a),z=8+29*Math.sin(a),h=3.1+(i%3)*.68
+  const stucco=[0xd8c6a5,0xece7dc,0xc7c4a4][i%3]
+  box(stucco,x,h/2,z,6,h,6)
+  const gable=new T.Mesh(gableGeometry,new T.MeshStandardMaterial({color:stucco}))
+  gable.position.set(x,h-.02,z-3);s.add(gable)
+  for(const k of [-1,1]){
+   box(0x9b4e37,x+1.57*k,h+.69,z,3.55,.19,6.55,s,-k*.41)
+   for(let j=-1;j<=1;j++){
+    box(0x65747b,x+j*1.63,h-1.13,z+3.02*k,.84,1.17,.08)
+    box(0x65747b,x+3.02*k,h-1.13,z+j*1.63,.08,1.17,.84)
+   }
+  }
+  box(0x895642,x+1.7,h+1,z+1.2,.43,1.72,.41)
  }
- for(let j=0;j<24;j++){
- let a=j*2.4
- for(let k=0;k<5;k++)ball(0xfff9f0,9+Math.cos(a)*40+k*1.25,9+5*Math.sin(j*7)+Math.sin(k*.8),8+Math.sin(a)*40,2.7,1.3,2.3)
- }
- const foliage=new T.IcosahedronGeometry(1,1)
  for(let [x,z,h] of [[-3.8,17,4.6],[21.4,-2.42,4.9],[-4,6,3.8],[20.9,3,3.5],[-1.1,19.3,1.4],[5.3,16,1.3],[12,16.2,1.1],[-4,-3,1.5]]){
- block(x,z,.77,.77,false);if(h>2)round(wood,x,h*.38,z,.235,h*.76);else ball(0x52833c,x,.43,z,.83,.58,.8)
- for(let j=0;j<6;j++){
- let n=new T.Mesh(foliage,new T.MeshStandardMaterial({color:[0x46753e,0x789a44,0x568344][j%3],flatShading:true}));n.position.set(x+Math.sin(j*2.1)*h*.22,h*(.76+j*.042),z+Math.cos(j*2.1)*h*.2);n.scale.setScalar(h*.32);s.add(n)
- }
+ block(x,z,.77,.77,false)
  shadow(s,x,z,h,h)
  }
  for(let i=0;i<10;i++){
  let x=i<5?1.1+i*.78:11.8+(i-5)*.78
- ball(0x58803b,x,.29,15.56,.64,.4,.44)
+ ball(0x435f2c,x,.23,15.56,.49,.28,.36)
  for(let j=0;j<4;j++)ball(j%2?0xffb852:0xf3ac93,x+Math.sin(i+j)*.44,.62+.09*Math.sin(i*3+j),15.68+.14*Math.cos(j),.065,.057,.061)
- }
- for(let i=0;i<300;i++){
- let x=-5.7+Math.random()*29,z=-4.65+Math.random()*25
- if(x>-.2&&x<18.2&&z>-.2&&z<15.25||x>7.8&&z>15||x>18&&z>11)continue
- for(let j=-1;j<=1;j++)box(i%2?0x91ae4a:0x48733c,x+j*.06,.07,z,.039,.17,.04,s,-j*.5)
  }
  block(-2,-2.5,1.94,1.75,false);box(oak,-2,.72,-2.5,1.94,1.44,1.75);box(ink,-2,.46,-1.61,.78,.98,.04);ball(ink,-2,.94,-1.61,.39,.37,.03)
  for(let k of [-1,1])box(red,-2+k*.56,1.63,-2.5,1.37,.15,2.06,s,-k*.47)
@@ -305,12 +389,42 @@ export function world({s,box,ball,lit,glow,wood,oak,linen,red,teal,gold,ink,wall
  box(ink,19.86,4.43,11.13,.09,.09,1.16)
  add('stairs','Walk up stairs',19.04,4.39,1.15)
  block(20.15,16.54,2.36,4.46,false)
- box(steel,20.15,.72,16.54,2.36,.86,4.46);box(ink,20.15,1.35,16.62,2.15,.65,2.47);box(steel,20.15,1.73,16.62,2.23,.14,2.57)
- for(let k of [-1,1]){
- box(steel,20.15+k*1.08,1.45,16.61,.08,.55,.12)
- for(let h of [-1,1]){ball(ink,20.15+k*1.13,.46,16.54+h*1.41,.218,.46,.46);ball(slate,20.15+k*1.26,.46,16.54+h*1.41,.14,.25,.25)}
- box(red,20.15+k*.78,.87,14.28,.64,.225,.05);box(glow,20.15+k*.78,.87,18.79,.64,.225,.05)
+ // Rounded panels retain the original collision envelope and trunk target.
+ const carPaint=new T.MeshStandardMaterial({color:0x687583,roughness:.27,metalness:.72})
+ const windshield=new T.MeshStandardMaterial({color:0x192731,roughness:.16,metalness:.5})
+ function panel(mat,x,y,z,w,h,d,radius,angle=0){
+  const panel=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,radius),mat)
+  panel.position.set(20.15+x,y,16.54+z);panel.rotation.x=angle;s.add(panel)
  }
+ panel(carPaint,0,.7,0,2.35,.85,4.47,.23)
+ panel(windshield,0,1.27,-.06,2.04,.73,2.35,.29)
+ panel(carPaint,0,1.6,-.08,2.07,.2,1.94,.1)
+ panel(windshield,0,1.33,-1.29,1.92,.8,.12,.048,.86)
+ panel(windshield,0,1.32,1.23,1.92,.85,.12,.05,-.86)
+ panel(carPaint,0,1.08,-1.8,2.19,.15,.88,.07)
+ panel(carPaint,0,1.04,1.79,2.16,.14,.9,.07,.09)
+ for(let k of [-1,1]){
+  panel(carPaint,k*1.02,1.32,0,.07,.58,.1,.03)
+  panel(carPaint,k*1.12,1.23,.83,.32,.16,.22,.07)
+  for(let h of [-1,1]){
+   const x=20.15+k*1.14,z=16.54+h*1.39
+   for(const [color,radius,width,offset] of [[0x16171c,.435,.24,0],[0xb4b8bd,.29,.04,.124],[0x424850,.245,.02,.146],[0xc7cbd1,.095,.03,.16]]){
+    const wheel=new T.Mesh(new T.CylinderGeometry(radius,radius,width,32),new T.MeshStandardMaterial({color,metalness:radius<.4?.71:0,roughness:radius<.4?.37:.91}))
+    wheel.rotation.z=Math.PI/2;wheel.position.set(x+k*offset,.437,z);s.add(wheel)
+   }
+   for(let i=0;i<6;i++)box(steel,x+k*.162,.437,z,.011,.505,.042).rotation.x=i*Math.PI/6
+   box(steel,20.15+k*1.175,.96,16.54+h*.55,.034,.038,.245)
+  }
+  for(let h of [-1,1]){
+   panel(carPaint,k*.994,1.32,h*1.27,.088,.88,.114,.038,-h*.85)
+   if(k===1)panel(carPaint,0,.485,h*2.21,2.26,.24,.2,.086)
+  }
+  panel(new T.MeshStandardMaterial({color:0x951f11,roughness:.21,emissive:0x470500}),k*.78,.856,-2.2,.642,.218,.11,.045)
+  box(cream,20.15+k*.78,.846,14.274,.44,.037,.016)
+  panel(new T.MeshStandardMaterial({color:0xdbe4ed,roughness:.15}),k*.78,.856,2.2,.627,.209,.105,.044)
+ }
+ box(ink,20.15,.73,14.29,.69,.214,.052);box(linen,20.15,.73,14.25,.61,.154,.025)
+ box(steel,20.15,.974,14.28,.28,.037,.06)
  shadow(s,20.15,16.54,4.4,7);add('trunk','Search trunk',20.15,14.12,1.4)
  return {monitor,lamp,display,sash,rooms,magnetMeshes,updateCalendar,updateNote,mugLiquid,microwaveGlow,gateLatch,fridgeDoor,meatMesh,deskDrawer,deskCluePaper,nightDrawer}
 }

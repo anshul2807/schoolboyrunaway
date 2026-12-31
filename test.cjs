@@ -1,5 +1,5 @@
 const fs=require('fs')
-;(async()=>{let b=await require('playwright-core').chromium.launch({executablePath:process.env.CHROME_BIN,channel:process.env.CHROME_BIN?undefined:'chrome',args:['--enable-unsafe-swiftshader']})
+;(async()=>{let b=await require('playwright-core').chromium.launch({executablePath:process.env.CHROME_BIN,channel:process.env.CHROME_BIN?undefined:'chrome',args:process.env.METAL?['--use-angle=metal','--ignore-gpu-blocklist','--enable-gpu']:['--enable-unsafe-swiftshader']})
 try{let page=await b.newPage({viewport:{width:1080,height:650}})
 page.setDefaultTimeout(45000)
 page.on('pageerror',console.error)
@@ -10,7 +10,7 @@ await page.screenshot({path:'play.jpg'})
 }
 await page.goto('about:blank')
 await page.setContent(fs.readFileSync('shell.html','utf8').split('<script')[0])
-let code=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
+let code=require('esbuild').buildSync({loader:{'.jpg':'dataurl'},stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
 window.snap=(x,z,angle,pitch=-.13)=>{mode='preview';$('hud').hidden=true;$('menu').hidden=true;cam.position.set(x,1.6,z);cam.rotation.set(pitch,-angle,0,'YXZ')}
 window.windowReady=()=>sash.position.x>=2.26
 window.placeForMouse=()=>{

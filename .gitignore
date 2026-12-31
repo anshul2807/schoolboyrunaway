@@ -8,3 +8,5 @@ analysis/
 original/
 pre-*/
 lantern-night-cloud/
+!textures/*.jpg
+visual-review/

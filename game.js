@@ -1,3 +1,6 @@
+import {surroundings} from './environment.js'
+import {cameraPass} from './camera.js'
+import {lightHouse} from './lighting.js'
 import {preferences} from './preferences.js'
 import {runner,circuit} from './desktop.js'
 import {ascent,hideTrack,hidingPose} from './motion.js'
@@ -12,7 +15,7 @@ const surface=document.createElement('canvas')
 let lastRenderMode=''
 let r
 try{
- r=new T.WebGLRenderer({canvas:surface,antialias:!mobile})
+ r=new T.WebGLRenderer({canvas:surface,antialias:false})
  document.body.append(surface)
 }catch(error){
  console.warn('Unable to start WebGL 2',error)
@@ -30,8 +33,7 @@ onresize=()=>{
  r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5));r.setSize(w,h)
 }
 onresize()
-s.background=new T.Color(0x83b6dc);s.add(new T.HemisphereLight(0xffebd5,0x9980a0,.94));s.fog=new T.FogExp2(0xb0ccdf,.014)
-const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,12),wood=0x743d2f,oak=0xc58450,linen=0xffdda7,ink=0x202543,red=0xb94c42,teal=0x267676,gold=0xffb543
+const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,12,9),wood=0x743d2f,oak=0xc58450,linen=0xffdda7,ink=0x202543,red=0xb94c42,teal=0x267676,gold=0xffb543
 const batch=new Map(),objects=[],lights=[],walls=[],parents=[],doors=[],bulbs=[]
 function shape(g,c,x,y,z,w,h,d,p=s,a=0){
  let m=new T.Mesh(g,typeof c=='number'?new T.MeshStandardMaterial({color:c}):c)
@@ -57,7 +59,7 @@ function wall(x,z,w,d,c){
 function add(id,label,x,z,y=1.4,type=0){
  let hide=id=='door'||id=='light'
  let mat=hide?new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}):lit([gold,0x72ffcf,0xff7966][type])
- let m=shape(new T.OctahedronGeometry(),mat,x,y,z,.05,.085,.05)
+ let m=shape(new T.OctahedronGeometry(),mat,x,y,z,.033,.056,.033)
  objects.push({id,label,x,z,y,type,m})
 }
 function chest(x,z,f=1,h=1){
@@ -104,6 +106,9 @@ const {monitor,lamp,display,sash,rooms,magnetMeshes,updateCalendar,updateNote,mu
 const pantry=doors.find(d=>d.x==10.5&&d.z==12.5)
 for(let b of walls)shadow(s,b.x,b.z,b.w*3+.5,b.d*3+.5)
 finish(s,batch)
+const updateLight=lightHouse(s,r,mobile,lights,lamp)
+const living=surroundings(s,mobile)
+const drawView=cameraPass(r,s,cam,mobile)
 for(let [name,path] of [['Mom',[3,6,4,3]],['Dad',[2,6,1,2]]])parents.push({name,path,...person(name=='Mom',s,ball,box)})
 const andrey=person('child',s,ball,box)
 andrey.g.position.set(2.35,0,2.15);andrey.g.rotation.y=.65
@@ -1243,7 +1248,7 @@ function frame(t){
  }
  for(let o of objects){o.m.rotation.y=t*.002;if(o.id=='hide')o.m.visible=o!==hidingSpot}
  monitor.visible=power&&!pcAsleep
- lamp.intensity=power&&lights[0].intensity?2:0;lights.forEach((l,i)=>{l.visible=power;bulbs[i].material.color.set(power&&l.intensity?0xffd583:0x544044)});last=t;r.render(s,cam);requestAnimationFrame(frame)
+ lamp.intensity=power&&lights[0].intensity?2:0;lights.forEach((l,i)=>{l.visible=power;bulbs[i].material.color.set(power&&l.intensity?0xffecbf:0x544044).multiplyScalar(power&&l.intensity?2.8:1)});last=t;updateLight(cam,power);living(t);drawView(t);requestAnimationFrame(frame)
 }
 if(r)requestAnimationFrame(frame)
 // Track the two thumbs independently, including touches that leave the pad.

@@ -2,7 +2,7 @@ const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 async function test(){
- const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,channel:process.env.CHROME_BIN?undefined:'chrome',args:['--enable-unsafe-swiftshader']})
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,channel:process.env.CHROME_BIN?undefined:'chrome',args:process.env.METAL?['--use-angle=metal','--ignore-gpu-blocklist','--enable-gpu']:['--enable-unsafe-swiftshader']})
  try{
  const page=await browser.newPage({viewport:{width:375,height:667},isMobile:true,hasTouch:true})
  // Keep the actual input and animation loop while omitting expensive 3D
@@ -68,7 +68,7 @@ async function test(){
  await unsupported.close()
  await page.goto('about:blank')
  await page.setContent(fs.readFileSync('shell.html','utf8').split('<script')[0])
- const js=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
+ const js=require('esbuild').buildSync({loader:{'.jpg':'dataurl'},stdin:{resolveDir:process.cwd(),contents:fs.readFileSync('game.js','utf8')+`
  window.windowReady=()=>sash.position.x>=2.26
  window.state=()=>[p.x,p.z,yaw,axisX,axisY,sprinting,mode]
  window.show=id=>{
@@ -96,7 +96,7 @@ async function test(){
  await page.waitForFunction(([x,z,yaw])=>{const a=state();return a[5]&&a[2]!==yaw&&Math.hypot(a[0]-x,a[1]-z)>.04},before)
  await touch('touchCancel')
  await page.waitForFunction(()=>!state()[3]&&!state()[4]&&!state()[5])
- await show('window');await tap('tuse');await visible('tclimb tuse tsneak twhistle')
+ await show('window');await tap('tuse');await page.waitForSelector('#tclimb');await visible('tclimb tuse tsneak twhistle')
  await page.waitForFunction(()=>window.windowReady());await tap('tclimb');await page.waitForFunction(()=>state()[1]<-1)
  await show('situps');await tap('tuse');await page.waitForFunction(()=>document.querySelector('#danger').textContent.includes('1/20'))
  for(const [width,height] of [[320,568],[844,390],[568,320]]){

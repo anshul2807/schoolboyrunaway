@@ -1,35 +1,15 @@
+import {staticMaterials} from './materials.js'
 import * as T from 'three'
 function tex(w,h,fn){
  let c=document.createElement('canvas');c.width=w;c.height=h
  fn(c.getContext('2d'),w,h)
  let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
 }
-const grain=tex(768,256,(c,w,h)=>{
- c.fillStyle='#fee8c9';c.fillRect(0,0,w,h)
- for(let i=0;i<1500;i++){
-  let y=Math.random()*h;c.beginPath()
-  for(let x=0;x<w;x+=4)c.lineTo(x,y+2*Math.sin(.02*x+y*.04)+8*Math.cos(.01*x+y*.02))
-  c.strokeStyle=i%2?'#4d241b1b':'#fffeef52';c.stroke()
- }
-})
 const cloth=tex(256,256,c=>{
  c.fillStyle='#fdf6ec';c.fillRect(0,0,256,256);c.fillStyle='#53263730'
  for(let i=0;i<256;i+=3){c.fillRect(i,0,1,256);c.fillRect(0,i,256,1)}
 })
-export function finish(s,batch){
- for(let [geo,list] of batch){
-  let groups=new Map()
-  for(let m of list){
-   let col=m.material.color.getHex(),map=[0x743d2f,0xc58450,0x925439,0xb7764c,0xa2633e].includes(col)?grain:[0xb94c42,0x267676,0x202543].includes(col)?cloth:null
-   if(!groups.has(map))groups.set(map,[])
-   groups.get(map).push(m)
-  }
-  for(let [map,ms] of groups){
-   let mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({map}),ms.length)
-   ms.forEach((m,i)=>{m.updateMatrix();mesh.setMatrixAt(i,m.matrix);mesh.setColorAt(i,m.material.color)});s.add(mesh)
-  }
- }
-}
+export const finish=staticMaterials
 const shade=tex(128,128,c=>{
  let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#100718c0');g.addColorStop(1,'#10071800');c.fillStyle=g;c.fillRect(0,0,128,128)
 })
@@ -124,7 +104,8 @@ export function person(role,s,ball,box){
  addMesh(cap(.007,.034),mat(mom?0xa4383b:0x9b574c,.55),head,0,-.072,.121,1,1,.7,0,0,Math.PI/2)
  addMesh(cap(.006,.028),mat(mom?0x932d31:0x8c4b42,.55),head,0,-.081,.118,1,1,.7,0,0,Math.PI/2)
  // Hair sculpting per character
- form(head,hairM,[[-.01,.126],[.04,.137],[.11,.132],[.165,.092],[.188,0]],1.1,24)
+ form(head,hairM,[[.084,.122],[.104,.136],[.142,.118],[.177,.081],[.19,0]],1.1,24)
+ addMesh(new T.SphereGeometry(.134,20,16),hairM,head,0,.061,-.045,1,.98,.84)
  if(mom){
   addMesh(new T.SphereGeometry(.088,16,14),hairM,head,0,.13,-.12,1.05,.95,.9)
   addMesh(new T.TorusGeometry(.055,.014,8,16),mat(0xc9525c,.6),head,0,.12,-.085,1,1,1,Math.PI/2.4)
@@ -145,9 +126,10 @@ export function person(role,s,ball,box){
  let rightHand=null,leftHand=null,brows=head.children.filter(c=>c.userData.k)
  for(let k of [-1,1]){
   let arm=group(body,k*(mom?.195:child?.185:.212),.435)
-  addMesh(new T.SphereGeometry(.056,12,10),shirtM,arm,0,-.008,0)
-  addMesh(cap(.054,.16),shirtM,arm,0,-.105,0)
+  addMesh(new T.SphereGeometry(.068,12,10),shirtM,arm,0,-.008,0)
+  addMesh(cap(.061,.175),shirtM,arm,0,-.105,0)
   addMesh(new T.CylinderGeometry(.058,.055,.028,14),mom?whiteM:shirtM,arm,0,-.195,0)
+  addMesh(cap(.043,.054),skinM,arm,0,-.232,0)
   let elbow=group(arm,0,-.265)
   addMesh(cap(.044,.15),skinM,elbow,0,-.095,0)
   if(dad&&k==-1)addMesh(new T.CylinderGeometry(.047,.047,.022,14),metalM,elbow,0,-.165,0)
@@ -159,13 +141,13 @@ export function person(role,s,ball,box){
   if(k==1)rightHand=elbow;else leftHand=elbow
 
   let leg=group(hip,k*(mom?.092:child?.088:.104),-.02)
-  addMesh(cap(.076,.22),pantsM,leg,0,-.17,0)
-  let knee=group(leg,0,-.38)
-  addMesh(new T.SphereGeometry(.068,12,10),pantsM,knee,0,0,0)
-  addMesh(cap(.061,.23),pantsM,knee,0,-.175,0)
-  addMesh(new T.CylinderGeometry(.065,.068,.032,14),pantsM,knee,0,-.31,0)
+  addMesh(new T.CylinderGeometry(.088,.071,.42,16),pantsM,leg,0,-.21,0)
+  let knee=group(leg,0,-.42)
+  addMesh(new T.SphereGeometry(.072,12,10),pantsM,knee,0,0,0)
+  addMesh(new T.CylinderGeometry(.071,.062,.37,16),pantsM,knee,0,-.177,0)
+  addMesh(new T.CylinderGeometry(.065,.068,.032,14),pantsM,knee,0,-.35,0)
   // Sculpted shoe with heel, upper, toe cap, and white sole
-  let foot=group(knee,0,-.36)
+  let foot=group(knee,0,-.398)
   addMesh(new T.BoxGeometry(.092,.022,.195),whiteM,foot,0,-.038,.038)
   addMesh(cap(.044,.095),shoeM,foot,0,-.006,.042,1,.78,1,Math.PI/2)
   addMesh(new T.BoxGeometry(.084,.045,.095),shoeM,foot,0,-.005,-.01)
@@ -230,7 +212,7 @@ export function person(role,s,ball,box){
    return
   }
   let walk=state=='walk'||state=='chase',chase=state=='chase'
-  hip.position.y=.89+(walk?.023*Math.cos(t*2):0);body.rotation.x=chase?.11:.014*Math.sin(t)
+  hip.position.y=.89-(walk?(chase?.144:.061)*Math.sin(t)**2:0);body.rotation.x=chase?.11:.014*Math.sin(t)
   head.rotation.y=walk?0:.34*Math.sin(t*.7)
   for(let {arm,elbow,leg,knee,k} of limbs){
    let a=walk?k*Math.sin(t):0,b=walk?Math.max(0,k*Math.cos(t)):0
