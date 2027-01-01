@@ -99,15 +99,20 @@ export function surroundings(scene,mobile){
  }
  field(stems,stemColors,'grass','transformed.x+=max(0.,position.y)*.2*sin(position.x*2.+position.z+seasonTime*2.2);')
  // Window drapes are fixed along the rod. Only the lower folds move.
- const cloth=new T.MeshStandardMaterial({color:0x96b2b8,roughness:1,side:T.DoubleSide})
+ const drapeCanvas=document.createElement('canvas');drapeCanvas.width=128;drapeCanvas.height=64
+ const dc=drapeCanvas.getContext('2d');dc.fillStyle='#a8bcc1';dc.fillRect(0,0,128,64)
+ for(let i=0;i<128;i+=8){dc.fillStyle=i%16?'#90a6ac':'#c3d1d4';dc.fillRect(i,0,4,64)}
+ const drapeTex=new T.CanvasTexture(drapeCanvas);drapeTex.colorSpace=T.SRGBColorSpace;drapeTex.wrapS=drapeTex.wrapT=T.RepeatWrapping;drapeTex.repeat.set(2,1)
+ const cloth=new T.MeshStandardMaterial({map:drapeTex,roughness:.92,side:T.DoubleSide})
  breeze(cloth,'curtains',`
   float edge=1.-uv.y;
   transformed.z+=.022*sin(uv.x*29.)+edge*edge*.032*sin(uv.x*4.+seasonTime*.96);
   transformed.x+=edge*.02*sin(uv.y*3.+seasonTime);`)
- for(let [x,z,angle] of [[3.75,.265,0],[.265,7.5,Math.PI/2],[3.75,14.735,Math.PI],[17.735,3,-Math.PI/2]]){
+ const drapeGeo=new T.PlaneGeometry(.56,2.74,44,10)
+ for(let [x,z,angle] of [[3.75,.265,0],[.265,2.5,Math.PI/2],[.265,7.5,Math.PI/2],[3.75,14.735,Math.PI],[17.735,3,-Math.PI/2]]){
   for(let side of [-1,1]){
-   const drape=new T.Mesh(new T.PlaneGeometry(.55,2.44,44,10),cloth)
-   drape.position.set(x+side*1.26*Math.cos(angle),1.64,z-side*1.26*Math.sin(angle))
+   const drape=new T.Mesh(drapeGeo,cloth)
+   drape.position.set(x+side*1.26*Math.cos(angle),1.49,z-side*1.26*Math.sin(angle))
    drape.rotation.y=angle;drape.receiveShadow=true;scene.add(drape)
   }
  }

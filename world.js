@@ -83,62 +83,148 @@ export function world({s,shape,box,ball,lit,glow,wood,oak,linen,red,teal,gold,in
  box(cream,9,3.25,7.5,18,.1,15);box(0x804638,9,3.39,7.5,18.48,.2,15.48)
  for(let j=0;j<76;j++)box(0x9c4d39,9,3.508,j*.2,18.42,.035,.045)
  // Curtain mounts sit just above the lintels.
- for(const [x,z,along] of [[3.75,.265,false],[.265,7.5,true],[3.75,14.735,false],[17.735,3,true]]){
+ for(const [x,z,along] of [[3.75,.265,false],[.265,2.5,true],[.265,7.5,true],[3.75,14.735,false],[17.735,3,true]]){
   box(0x594737,x,2.87,z,along?.04:3.21,.041,along?3.21:.04)
   for(const k of [-1,1])ball(gold,x+(along?0:k*1.62),2.87,z+(along?k*1.62:0),.052,.052,.052)
  }
+ // Andrey's room vertical-striped sage-cream wallpaper (preserving shared walls in adjacent rooms)
+ const wpC=document.createElement('canvas');wpC.width=128;wpC.height=128
+ const wpc=wpC.getContext('2d');wpc.fillStyle='#dad6c6';wpc.fillRect(0,0,128,128)
+ for(let i=0;i<128;i+=8){wpc.fillStyle=i%16?'#cfcbb9':'#e3dfd0';wpc.fillRect(i,0,4,128)}
+ const wpTex=new T.CanvasTexture(wpC);wpTex.colorSpace=T.SRGBColorSpace;wpTex.wrapS=wpTex.wrapT=T.RepeatWrapping
+ const wpMat=(w,h)=>{const t=wpTex.clone();t.needsUpdate=true;t.repeat.set(Math.max(1,Math.round(w*2)),Math.max(1,Math.round(h)));return new T.MeshStandardMaterial({map:t,roughness:.92})}
+ for(const [x,y,z,w,h,d,span] of [
+  [1.275,1.6,.09,2.55,3.2,.014,2.55],[6.225,1.6,.09,2.55,3.2,.014,2.55],
+  [3.75,.51,.09,2.4,1.02,.014,2.4],[3.75,2.94,.09,2.4,.52,.014,2.4],
+  [.09,1.6,.65,.014,3.2,1.3,1.3],[.09,1.6,4.35,.014,3.2,1.3,1.3],
+  [.09,.51,2.5,.014,1.02,2.4,2.4],[.09,2.94,2.5,.014,.52,2.4,2.4],
+  [3.75,1.6,4.91,7.5,3.2,.014,7.5],
+  [7.41,1.6,1.35,.014,3.2,2.7,2.7],[7.41,1.6,4.65,.014,3.2,.7,.7],[7.41,2.8,3.5,.014,.8,1.6,1.6]
+ ])box(wpMat(span,h),x,y,z,w,h,d)
+ for(const [x,z,w,d] of [[3.75,.095,7.3,.02],[.095,2.5,.02,4.8],[3.75,4.905,7.3,.02],[7.405,1.35,.02,2.7],[7.405,4.65,.02,.7]])box(linen,x,.06,z,w,.12,d)
  // Both bedrooms
- function wardrobe(x,z){
+ function wardrobe(x,z,light=false){
  block(x,z,1.6,.86,false)
- box(wood,x,1.22,z-.395,1.6,2.44,.06)
+ const bodyCol=light?oak:wood,trimCol=light?oak:wood,handleCol=light?steel:gold
+ box(bodyCol,x,1.22,z-.395,1.6,2.44,.06)
  for(let side of [-1,1]){
-  box(wood,x+side*.766,1.22,z,.068,2.44,.84)
-  box(wood,x,1.22+side*1.18,z,1.6,.08,.84)
-  box(wood,x,1.22+side*1.168,z+.412,1.6,.105,.075)
+  box(bodyCol,x+side*.766,1.22,z,.068,2.44,.84)
+  box(bodyCol,x,1.22+side*1.18,z,1.6,.08,.84)
+  box(bodyCol,x,1.22+side*1.168,z+.412,1.6,.105,.075)
  }
- box(steel,x,2.1,z,1.52,.033,.033)
- for(let j=0;j<3;j++)box([teal,red,linen][j],x-.65+j*.097,1.58,z,.088,1,.43)
+ if(light){
+  box(oak,x,.6,z,.14,.04,.82);box(oak,x,.59,z+.39,1.5,.04,.06)
+  for(let dy of [.18,.44]){box(oak,x,dy,z+.41,1.46,.23,.04);box(steel,x,dy,z+.445,.34,.025,.025)}
+  box(steel,x,2.08,z,1.48,.03,.03)
+  for(let j=0;j<4;j++){
+   const hx=x-.45+j*.18
+   box(ink,hx,2.04,z,.018,.08,.018);box(ink,hx,1.98,z,.018,.03,.32)
+   box([0xc96b6b,0x5a9aa8,0x8c9ca5,0xd28b67][j],hx,1.65,z,.07,.62,.36)
+  }
+  box(red,x+.26,.67,z+.08,.36,.08,.38);box(0x283546,x-.22,.66,z+.08,.42,.06,.34)
+ }else{
+  box(steel,x,2.1,z,1.52,.033,.033)
+  for(let j=0;j<3;j++)box([teal,red,linen][j],x-.65+j*.097,1.58,z,.088,1,.43)
+ }
  add('hide','Hide in wardrobe',x,z+.52,1.4,1)
  let o=objects.at(-1);o.closet=[];o.openFor=0;o.approach=1
  for(let k of [-1,1]){
  let g=new T.Group();s.add(g);g.position.set(x+k*.76,0,z+.44);g.userData.side=-k;o.closet.push(g)
  let u=-k*.38
- box(oak,u,.635,0,.739,1.105,.06,g);box(wood,u,.63,.036,.61,.94,.028,g)
- box(oak,u,2.02,0,.739,.66,.06,g);box(wood,u,2.02,.036,.61,.53,.028,g)
- for(let side of [-1,1])box(oak,u+side*.33,1.44,0,.081,.512,.06,g)
- for(let j=0;j<6;j++)box(wood,u,1.205+j*.09,0,.61,.044,.045,g)
- ball(gold,-k*.67,1.16,.1,.05,.05,.05,g)
- }}
- wardrobe(6.27,.64);wardrobe(6.2,5.65)
- function bed(x,z,w,d){
- block(x,z,w,d);box(wood,x,.478,z,w,.118,d)
- for(let k of [-1,1])for(let j of [-1,1])box(wood,x+k*(w/2-.09),.214,z+j*(d/2-.09),.13,.428,.13)
- box(cream,x,.62,z,w,.2,d)
- let side=w>d
- box(blue,x+(side?.28:0),.765,z+(side?0:.28),w-(side?.54:.024),.15,d-(side?.024:.54)).userData.finish="bedding"
- if(side)ball(linen,x-w/2+.38,.82,z,.34,.13,.6)
- else for(let k of [-1,1])ball(linen,x+.54*k,.83,z-.97,.49,.14,.31)
+ if(light){
+  box(oak,u,1.49,0,.74,1.76,.045,g)
+  box(steel,-k*.67,1.38,.038,.025,.28,.028,g)
+ }else{
+  box(oak,u,.635,0,.739,1.105,.06,g);box(trimCol,u,.63,.036,.61,.94,.028,g)
+  box(oak,u,2.02,0,.739,.66,.06,g);box(trimCol,u,2.02,.036,.61,.53,.028,g)
+  for(let side of [-1,1])box(oak,u+side*.33,1.44,0,.081,.512,.06,g)
+  for(let j=0;j<6;j++)box(trimCol,u,1.205+j*.09,0,.61,.044,.045,g)
+  ball(handleCol,-k*.67,1.16,.1,.05,.05,.05,g)
  }
- bed(1.86,4.02,2.92,1.37);bed(2.82,6.86,2.32,2.95)
+ }}
+ wardrobe(6.27,.64,true);wardrobe(6.2,5.65,false)
+ const stripeC=document.createElement('canvas');stripeC.width=128;stripeC.height=128
+ const sc=stripeC.getContext('2d');sc.fillStyle='#cfd3cf';sc.fillRect(0,0,128,128)
+ for(let i=0;i<128;i+=16){sc.fillStyle='#81989b';sc.fillRect(i,0,8,128)}
+ const stripeTex=new T.CanvasTexture(stripeC);stripeTex.colorSpace=T.SRGBColorSpace;stripeTex.wrapS=stripeTex.wrapT=T.RepeatWrapping;stripeTex.repeat.set(4,2)
+ const stripeMat=new T.MeshStandardMaterial({map:stripeTex,roughness:.88})
+ function bed(x,z,w,d,striped=false){
+ block(x,z,w,d);const frameCol=striped?oak:wood
+ box(frameCol,x,.478,z,w,.118,d)
+ for(let k of [-1,1])for(let j of [-1,1])box(frameCol,x+k*(w/2-.09),.214,z+j*(d/2-.09),.13,.428,.13)
+ if(striped){
+  box(oak,x-w/2+.04,.64,z,.08,.96,d);box(oak,x+w/2-.04,.41,z,.08,.48,d)
+  box(0xe0ddd5,x,.62,z,w-.08,.2,d-.04)
+  box(stripeMat,x+.28,.755,z,w-.62,.13,d+.024)
+  box(stripeMat,x-.86,.795,z,.18,.09,d+.028)
+  ball(0xf2efe7,x-w/2+.39,.79,z,.32,.11,.66)
+ }else{
+  box(cream,x,.62,z,w,.2,d)
+  let side=w>d
+  box(blue,x+(side?.28:0),.765,z+(side?0:.28),w-(side?.54:.024),.15,d-(side?.024:.54)).userData.finish="bedding"
+  if(side)ball(linen,x-w/2+.38,.82,z,.34,.13,.6)
+  else for(let k of [-1,1])ball(linen,x+.54*k,.83,z-.97,.49,.14,.31)
+ }
+ }
+ bed(1.86,4.02,2.92,1.37,true);bed(2.82,6.86,2.32,2.95,false)
  add('hide','Hide under bed',3.16,4,1,1)
- block(1.55,.71,2.56,.96);box(oak,1.55,.92,.71,2.56,.11,.96)
- for(let x of [.43,2.67])box(wood,x,.46,.71,.15,.92,.9)
+ // Andrey's nightstand beside the bed with top bottle and open lower shelf
+ block(4.15,4.60,.58,.54)
+ box(oak,4.15,.60,4.60,.58,.05,.54);box(oak,4.15,.06,4.60,.56,.05,.52)
+ for(let sx of [-.26,.26])box(oak,4.15+sx,.33,4.60,.04,.52,.5)
+ box(oak,4.15,.33,4.84,.54,.52,.04);box(oak,4.15,.36,4.60,.54,.04,.5)
+ box(oak,4.15,.48,4.34,.5,.18,.04);box(steel,4.15,.48,4.31,.18,.02,.02)
+ const nsDoor=box(oak,4.41,.2,4.22,.04,.28,.44);nsDoor.rotation.y=-.5
+ box(0x98a586,4.12,.14,4.60,.2,.05,.28);round(0xcfdce0,4.02,.13,4.52,.035,.07)
+ round(0x8a302b,4.24,.69,4.60,.032,.14);round(red,4.24,.78,4.60,.018,.03)
+ // Andrey's L-shaped light-oak desk, chair, trash can, backpack, and wall pegs
+ block(1.55,.71,2.56,.96);block(.42,1.45,.42,.52)
+ box(oak,1.55,.92,.71,2.56,.11,.96);box(oak,.46,.92,1.45,.48,.11,.52);box(oak,.26,.46,1.45,.08,.92,.50)
+ for(let x of [.43,2.67])box(oak,x,.46,.71,.15,.92,.9)
+ round(0x28543d,.38,.21,1.94,.15,.42);round(ink,.38,.41,1.94,.145,.02)
+ // Wooden desk chair tucked cleanly at the desk
+ box(oak,1.58,.47,1.24,.44,.045,.44);box(0xc7bfa9,1.58,.50,1.24,.4,.03,.4)
+ for(let kx of [-.18,.18])for(let kz of [-.18,.18])box(oak,1.58+kx,.23,1.24+kz,.045,.46,.045)
+ for(let kx of [-.18,.18])box(oak,1.58+kx,.76,1.44,.045,.56,.045)
+ for(let ry of [.76,.96])box(oak,1.58,ry,1.44,.40,.08,.035)
  // Andrey's recessed hollow desk drawer section for clues
- for(let sdx of [-.31,.31])box(wood,2.28+sdx,.74,.71,.04,.28,.86)
- box(wood,2.28,.59,.71,.66,.03,.86);box(wood,2.28,.74,.29,.66,.28,.04)
+ for(let sdx of [-.31,.31])box(oak,2.28+sdx,.74,.71,.04,.28,.86)
+ box(oak,2.28,.59,.71,.66,.03,.86);box(oak,2.28,.74,.29,.66,.28,.04)
  const deskDrawer=new T.Group();deskDrawer.position.set(2.28,.73,.74);s.add(deskDrawer)
  box(oak,0,-.08,0,.54,.03,.72,deskDrawer);box(oak,0,-.01,-.35,.54,.15,.03,deskDrawer)
  for(let sdx of [-.255,.255])box(oak,sdx,-.01,0,.03,.15,.72,deskDrawer)
- box(wood,0,0,.38,.6,.21,.04,deskDrawer);ball(gold,0,0,.42,.055,.035,.035,deskDrawer)
+ box(oak,0,0,.38,.6,.21,.04,deskDrawer);box(steel,0,0,.415,.18,.025,.025,deskDrawer)
  const deskCluePaper=box(new T.MeshStandardMaterial({color:0xfff4c2}),0,-.055,.08,.34,.014,.26,deskDrawer)
  add('drawer','Open desk drawer',2.35,1.24,.85)
- box(ink,1.05,1.34,.52,.085,.66,.09);box(ink,1.05,1.58,.51,1.18,.76,.078);
+ // Monitor with teal-blue retro OS screen, speakers, keyboard, mousepad, mouse & PC tower
+ box(ink,1.05,1.34,.52,.085,.66,.09);box(ink,1.05,1.58,.51,1.18,.76,.078)
+ const pcC=document.createElement('canvas');pcC.width=256;pcC.height=160
+ const pcc=pcC.getContext('2d');pcc.fillStyle='#1b7691';pcc.fillRect(0,0,256,160)
+ pcc.fillStyle='#d9dfe3';pcc.fillRect(0,140,256,20);pcc.fillStyle='#24313c';pcc.font='bold 10px system-ui';pcc.fillText('Menu Start',10,153);pcc.fillText('18.05.2015',188,153)
+ pcc.strokeStyle='#eef7f9';pcc.lineWidth=2
+ for(let i=0;i<4;i++){pcc.strokeRect(12,12+i*30,18,18)}
+ pcc.strokeRect(222,102,22,18);pcc.fillStyle='#b83939';pcc.fillRect(222,12,22,22)
+ const pcTex=new T.CanvasTexture(pcC);pcTex.colorSpace=T.SRGBColorSpace
  const monitor=new T.Group();s.add(monitor)
- box(lit(0x466881),1.05,1.58,.56,1.07,.65,.03,monitor)
- for(let j=0;j<7;j++)box(lit(j%2?0x94d7d8:0xffd694),.84+j%3*.084,1.8-.068*j,.58,.49-j*.035,.02,.01,monitor)
- box(ink,1.09,1,1,.79,.045,.25);box(cream,1.97,1,.96,.54,.029,.31)
- round(teal,2.45,1.02,.6,.16,.1);round(gold,2.45,1.26,.6,.023,.51);ball(glow,2.45,1.54,.6,.18,.14,.18)
- let lamp=new T.PointLight(0xffb453,2,2.8);lamp.position.set(2.4,1.44,.78);s.add(lamp)
+ box(new T.MeshBasicMaterial({map:pcTex}),1.05,1.58,.56,1.07,.65,.025,monitor)
+ for(let sx of [.58,1.62])box(ink,sx,1.08,.56,.10,.22,.10)
+ box(ink,1.02,1,.88,.66,.032,.22);box(0x2b313a,1.48,.985,.88,.24,.012,.21);box(ink,1.48,1.005,.88,.07,.03,.11)
+ // Open study notebook, pen, stacked books, pencil cup, ruler, PC tower & wall outlet
+ box(cream,1.90,.99,.94,.46,.025,.30);box(0x8899aa,1.90,1.004,.94,.01,.005,.29)
+ box(0x3a6fb5,.48,1.01,1.38,.24,.05,.32);box(0xe2a03f,.48,1.06,1.38,.22,.05,.30)
+ box(0x2e6f40,.64,.995,1.04,.24,.025,.30);box(0xd8d840,.88,.988,.66,.28,.012,.035)
+ round(0xe5bf3b,.42,1.04,.98,.05,.13)
+ for(let [dx,col] of [[-.02,red],[0,0x3a72c4],[.02,0x3e9e56]])round(col,.42+dx,1.11,.98,.008,.07)
+ box(ink,1.38,.27,.55,.24,.50,.48);box(red,1.38,.27,.80,.20,.44,.02)
+ box(cream,1.0,.28,.11,.18,.11,.02)
+ // Black articulated desk lamp
+ round(ink,.45,.99,.56,.11,.03);box(ink,.45,1.22,.52,.025,.46,.025);box(ink,.45,1.44,.62,.025,.025,.24)
+ const lampHead=new T.Mesh(new T.CylinderGeometry(.04,.11,.17,16),new T.MeshStandardMaterial({color:ink}));lampHead.position.set(.45,1.41,.75);lampHead.rotation.x=.55;s.add(lampHead)
+ ball(glow,.45,1.35,.79,.065,.065,.065)
+ let lamp=new T.PointLight(0xffb453,2,2.8);lamp.position.set(.48,1.32,.84);s.add(lamp)
+ // Red backpack and 3 coat hooks near doorway
+ box(red,7.12,.25,2.02,.30,.46,.22);box(0x8a2c24,7.12,.22,1.90,.24,.28,.04);box(ink,7.12,.49,2.02,.08,.05,.05)
+ box(oak,7.38,1.58,1.98,.04,.10,.46);for(let hz of [1.82,1.98,2.14])ball(oak,7.34,1.58,hz,.03,.03,.03)
  add('study','Sit down to study',1.78,1.29,1.32)
  add('pc','Use computer',1.05,1.23,1.72)
  add('timer','Set desk alarm',.45,1.23,1.45)
@@ -280,23 +366,26 @@ export function world({s,shape,box,ball,lit,glow,wood,oak,linen,red,teal,gold,in
   round([0x648eaa,0xd6efff,0x395f86][i],x,1.28+h/2,6.68,.074,h)
   round(cream,x,1.31+h,6.68,.041,.055)
  }
- // Shelves, framed prints and school books above the desk.
- for(let y of [2.11,2.53]){
-  box(oak,1.34,y,.27,2.24,.055,.36)
-  for(let x of [.4,2.27])box(wood,x,y-.093,.17,.059,.19,.17)
-  for(let k=0;k<11;k++){
-   let h=.21+.07*Math.sin(k*2.53+y),x=.38+k*.081
-   box([0x485f68,0xa56545,0x9c844d,0x395462,0x754746][k%5],x,y+.03+h/2,.25,.077,h,.19)
-   box(linen,x,y+.085,.349,.066,.016,.01)
-  }
-  for(let x of [1.57,2.02]){
-   box(wood,x,y+.19,.24,.31,.33,.034)
-   box(linen,x,y+.19,.263,.274,.298,.012)
-   box(0x728f98,x,y+.2,.276,.226,.215,.016)
-   ball(0xffcf75,x+.047,y+.247,.29,.033,.033,.008)
-   box(0x536657,x,y+.15,.293,.22,.08,.009)
-  }
+ // Compartmentalized oak cubby shelves above desk with diplomas, cactus, photo, Rubik's cube & books
+ for(let y of [2.02,2.34,2.66])box(oak,1.225,y,.25,1.91,.035,.32)
+ for(let x of [.27,.76,1.22,1.58,1.88,2.18])box(oak,x,2.34,.25,.035,.66,.32)
+ box(oak,.99,2.18,.25,.44,.025,.28)
+ for(let x of [.51,1.22,1.93]){
+  box(wood,x,2.83,.18,.28,.32,.028);box(cream,x,2.83,.198,.23,.27,.01)
+  box(red,x,2.89,.206,.14,.028,.006);box(ink,x,2.78,.206,.16,.016,.006)
  }
+ round(0x9a5634,.99,2.41,.24,.048,.10);round(0x4b8744,.99,2.50,.24,.034,.11)
+ box(wood,.98,2.12,.23,.14,.17,.025);box(cream,.98,2.12,.245,.11,.14,.008);box(teal,.98,2.12,.251,.08,.10,.005)
+ box(ink,1.40,2.095,.25,.10,.10,.10)
+ for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+  box([red,0x3a72c4,0x3e9e56,0xf0c430,0xee7b2f,cream][(r*3+c)%6],1.368+c*.032,2.063+r*.032,.303,.026,.026,.006)
+  box([0xf0c430,red,cream,0x3a72c4,0x3e9e56,0xee7b2f][(r*2+c)%6],1.368+c*.032,2.148,.218+r*.032,.026,.006,.026)
+ }
+ for(let k=0;k<4;k++){
+  let h=.21+.04*(k%2),x=.39+k*.075
+  box([0x485f68,0xa56545,0x395462,0x754746][k],x,2.36+h/2,.25,.058,h,.19)
+ }
+ for(let k=0;k<3;k++)box([0x3a6fb5,0x4b8744,0xd99b38][k],2.03,2.06+k*.045,.25,.20,.038,.18)
  // Reading lamps on the long hall wall, brass hardware and shades.
  for(const z of [2,6,10,14]){
   box(0x43312c,7.61,2.05,z,.065,.24,.14)

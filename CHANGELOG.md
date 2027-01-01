@@ -1,25 +1,17 @@
 # Changelog — Lantern Night
 
-## [Cycle 1] — 2026-12-31
-### Fixed
-- **Bed Z-Fighting (`BUG-001`):** Overhung bed blankets slightly beyond mattress bounds in `world.js` to eliminate coplanar face flickering in Andrey's room and Parents' room.
-- **Floating Front-Yard Flowers (`BUG-002`):** Lowered blossom spheres onto shrub foliage in `world.js`.
-- **Curtain Window Clipping (`BUG-003`):** Adjusted curtain anchors inward to `0.265m` and tuned sway amplitude in `environment.js` and `world.js` so curtains clear window sills/frames.
-- **Window Trim Continuity (`BUG-004`):** Added matching wainscot, baseboard, chair rail, and crown molding to window facade segments in `world.js`.
-- **Open Chained Door Handling (`BUG-006`):** Allowed closing an already-open chained exterior door from inside without displaying the closed-door prompt in `game.js`.
-- **Microwave Power Gating (`BUG-007`):** Paused microwave countdown when house power is off and synced glow indicator in `game.js`.
+## [Cycle 2] — 2027-01-01
+### Added & Improved
+- **Andrey's Room Reference Fidelity (`world.js`, `environment.js`, `shell.html`):**
+  - Added full-height sage-cream vertically-striped wallpaper and light cream baseboards inside Andrey's room without affecting adjacent rooms.
+  - Upgraded curtains to full-length (`2.74 m`) blue-grey vertically-striped fabric sharing one `PlaneGeometry` and added matching curtains/rod to Andrey's west window.
+  - Rebuilt Andrey's bed in light oak with a striped blue-grey/cream woven duvet, folded cuff, and pillow; added light-oak nightstand beside the bed with top drawer, open lower cubby (book & bulb), and red-capped bottle.
+  - Upgraded Andrey's wardrobe to light oak with upper doors (vertical silver handles), dual lower drawers (horizontal silver handles), hanging rod with coat hangers/shirts, and folded shelf clothes.
+  - Rebuilt the L-shaped light-oak corner desk with desk chair, green trash bin, articulated black desk lamp, yellow pencil cup, stacked textbooks, green notebook, yellow ruler, open lined study notebook, dual speakers, keyboard/mouse/mousepad, PC tower & wall outlet, red backpack, and 3 wall coat hooks.
+  - Upgraded the upper shelving to a compartmentalized oak cubby unit holding 3 framed certificates, potted cactus, photo frame, colorful 3×3 Rubik's cube, and books.
+  - Updated monitor screen texture and `#pcbox` modal styling to match the teal-blue retro OS desktop with `Menu Start` and `18.05.2015` taskbar.
+  - Added inline SVG favicon in `shell.html` to eliminate `/favicon.ico` 404 console errors on GitHub Pages.
 
-### Performance
-- **Draw Calls & Geometries (`IMP-001`, `IMP-002`, `IMP-003`):**
-  - Merged 132 tree trunk/branch cylinders into a single mesh (`environment.js`).
-  - Instanced ~45 static world contact shadows and shared actor shadow geometry/material (`decor.js`).
-  - Batched static `round()` cylinders and 20 neighbor house gables into `InstancedMesh`, and shared car wheel/light geometries and materials (`world.js`).
-  - Cached the static 300×300 minimap background layer onto an offscreen canvas (`game.js`).
-  - Cached active light bitmask in `frame()` to skip redundant per-frame bulb color writes (`game.js`).
-  - Result: Unique GPU geometries reduced by **51.2%** (`617 → 301`), steady-state room draw calls reduced by **43–68%** (e.g., Kitchen `236 → 76`, Bathroom `179 → 67`, Backyard `669 → 342`), mobile heap reduced by **10.3%** (`59.76 MB → 53.63 MB`), and mobile 1% low FPS improved **+12.1%** on SwiftShader.
-
-### Tests
-- Added regression checks in `test.cjs` for open chained door closing, microwave power pause/resume, wall & closed-door line-of-sight blocking, and random punishment assignment across all 3 chore types.
-
-## [Baseline] — 2026-12-31
-- Initial baseline audit across codebase, 24 seeded AI simulations, exploratory probes, 14 viewport/orientation combinations, Chromium/WebKit verification, 12 visual captures, and SwiftShader performance measurements (`fd63cd1`).
+## [Cycle 1] — 2026-12-31 (`311333e`)
+- Fixed bed z-fighting (`BUG-001`), floating front-yard flowers (`BUG-002`), curtain trim clipping (`BUG-003`), window trim continuity (`BUG-004`), open chained door interaction (`BUG-006`), and microwave power gating (`BUG-007`).
+- Merged tree branches, instanced static shadows, batched static `round()` cylinders and house gables, cached minimap background, and cached bulb bitmask (`IMP-001`–`IMP-003`).
